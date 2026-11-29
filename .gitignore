@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.vite/
+.env
+.env.*
+!.env.example
+*.log
+__pycache__/
+*.py[cod]
+models/
+data/
+outputs/
+.DS_Store
