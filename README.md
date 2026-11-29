@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-Arayüz `http://localhost:5173` adresinde açılır ve `/api` çağrılarını yerel motora proxy eder. Küçük bir Ollama modeli için, Ollama kurulu/çalışıyor durumdayken:
+Arayüz `http://localhost:5173` adresinde açılır ve `/api` çağrılarını yerel motora proxy eder. GitHub Pages yalnızca web arayüzünü sunar; statik Pages sunucusu Python/Ollama çalıştırmaz. Sohbet ve görsel işleme için uygulama ile yerel motoru kullanıcının bilgisayarında çalıştırmak gerekir. Pages derlemesi proje alt yolu `/DeepLearning/` için Actions iş akışında yapılandırılmıştır; `main` veya bu dal güncellendiğinde site derlenip yayımlanır. Küçük bir Ollama modeli için, Ollama kurulu/çalışıyor durumdayken:
 
 ```bash
 ollama pull qwen2.5:0.5b
