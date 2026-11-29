@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowLeft, ArrowRight, AudioLines, BarChart3, Blocks, Check, ChevronDown,
   ChevronRight, CircleHelp, Clock3, Cpu, Database, FileImage, Film, FolderOpen, Gauge,
@@ -98,13 +98,13 @@ function App() {
         <nav className="side-nav" aria-label="Ana menü">
           {sections.map((item) => {
             const Icon = item.icon;
-            return <React.Fragment key={item.id}>
+            return <Fragment key={item.id}>
               {item.group && <div className="nav-group-label">{item.group}</div>}
               <button className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => { setPage(item.id); setMenuOpen(false); }}>
                 <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
                 {item.id === 'training' && <span className="nav-count">0</span>}
               </button>
-            </React.Fragment>;
+            </Fragment>;
           })}
         </nav>
         <div className="sidebar-bottom">
