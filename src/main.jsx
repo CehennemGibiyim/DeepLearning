@@ -4,5 +4,6 @@ import App from './App.jsx';
 import './styles.css';
 import './engine.css';
 import './vision.css';
+import './catalog-training.css';
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);
