@@ -1,11 +1,16 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, ArrowLeft, ArrowRight, AudioLines, BarChart3, Blocks, Check, ChevronDown,
-  ChevronRight, CircleHelp, Clock3, Cpu, Database, FileImage, Film, FolderOpen, Gauge,
-  HardDrive, Layers3, LayoutDashboard, Library, ListFilter, LockKeyhole,
-  MessageSquareText, Monitor, MoreHorizontal, Plus, Search, Settings2, ShieldCheck,
+  Activity, ArrowLeft, ArrowRight, AudioLines, BarChart3, Blocks, BookOpen, Check, ChevronDown,
+  ChevronRight, CircleHelp, Clock3, Cpu, Database, FileImage, FolderOpen,
+  HardDrive, Layers3, LayoutDashboard, Library, LockKeyhole, MessageSquareText, Monitor,
+  MoreHorizontal, Plus, Settings2, ShieldCheck,
   Sparkles, Video, WandSparkles, X, Zap,
 } from 'lucide-react';
+import { library } from './data/library.js';
+import { courses } from './data/courses.js';
+import { LibraryPage, CatalogDetail } from './components/Catalog.jsx';
+import { PageHeading } from './components/PageHeading.jsx';
+import { TrainingPage } from './components/Training.jsx';
 
 const sections = [
   { id: 'home', label: 'Genel Bakış', icon: LayoutDashboard, group: 'ÇALIŞMA ALANI' },
@@ -20,16 +25,6 @@ const sections = [
   { id: 'settings', label: 'Ayarlar', icon: Settings2, group: 'SİSTEM' },
 ];
 
-const models = [
-  { name: 'DeepSeek R1', task: 'Akıl yürütme · Sohbet', category: 'Metin', badge: 'Dil modeli', color: 'violet', icon: MessageSquareText, size: 'Yerel çalıştırıcı gerekir', provider: 'DeepSeek' },
-  { name: 'ResNet-50', task: 'Görüntü sınıflandırma', category: 'Görüntü', badge: 'Görsel', color: 'blue', icon: FileImage, size: 'Orta ölçekli', provider: 'TorchVision' },
-  { name: 'Qwen2.5-VL 3B', task: 'Görsel anlama · Soru-cevap', category: 'Görüntü', badge: 'Çok modlu', color: 'violet', icon: FileImage, size: 'Yerel görsel model', provider: 'Ollama · Qwen' },
-  { name: 'Whisper', task: 'Ses → Metin', category: 'Ses', badge: 'Ses', color: 'mint', icon: AudioLines, size: 'Boyuta göre değişir', provider: 'OpenAI · açık ağırlıklar' },
-  { name: 'Video akış şablonu', task: 'Canlı medya işlem hattı', category: 'Video', badge: 'Akış', color: 'orange', icon: Film, size: 'GPU önerilir', provider: 'Topluluk eklentisi' },
-  { name: 'YOLO', task: 'Nesne tespiti', category: 'Görüntü', badge: 'Görsel', color: 'blue', icon: FileImage, size: 'Boyuta göre değişir', provider: 'Ultralytics' },
-  { name: 'Zaman serisi başlangıç modeli', task: 'Tahmin ve anomali', category: 'Veri', badge: 'Tahmin', color: 'mint', icon: Activity, size: 'Veri setine bağlı', provider: 'Örnek şablon' },
-];
-
 const taskTiles = [
   { title: 'Metinle çalış', detail: 'Sohbet, özetleme, soru-cevap', icon: MessageSquareText, category: 'Metin', tone: 'violet' },
   { title: 'Görüntüyü analiz et', detail: 'Sınıflandırma, nesne tespiti', icon: FileImage, category: 'Görüntü', tone: 'blue' },
@@ -42,6 +37,7 @@ function App() {
   const [page, setPage] = useState('home');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Tümü');
+  const [selectedEntry, setSelectedEntry] = useState(null);
   const [quickTask, setQuickTask] = useState('');
   const [quickStep, setQuickStep] = useState(1);
   const [notice, setNotice] = useState('');
@@ -66,9 +62,10 @@ function App() {
   }, []);
 
   const current = sections.find((item) => item.id === page) ?? sections[0];
-  const filteredModels = useMemo(() => models.filter((model) => {
-    const matchesQuery = `${model.name} ${model.task} ${model.category} ${model.provider}`.toLowerCase().includes(query.toLowerCase());
-    const matchesCategory = category === 'Tümü' || model.category === category;
+  const filteredModels = useMemo(() => library.filter((entry) => {
+    const searchable = `${entry.name} ${entry.task} ${entry.category} ${entry.kind} ${entry.summary} ${entry.license} ${entry.requirements}`.toLowerCase();
+    const matchesQuery = searchable.includes(query.trim().toLowerCase());
+    const matchesCategory = category === 'Tümü' || entry.category === category;
     return matchesQuery && matchesCategory;
   }), [query, category]);
 
@@ -102,7 +99,7 @@ function App() {
               {item.group && <div className="nav-group-label">{item.group}</div>}
               <button className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => { setPage(item.id); setMenuOpen(false); }}>
                 <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
-                {item.id === 'training' && <span className="nav-count">0</span>}
+                {item.id === 'training' && <span className="nav-count">{courses.length}</span>}
               </button>
             </Fragment>;
           })}
@@ -131,13 +128,14 @@ function App() {
 
         <div className="page-wrap">
           {page === 'home' && <HomePage engine={engine} onNavigate={setPage} onQuick={openQuick} onToast={toast} />}
-          {page === 'library' && <LibraryPage query={query} setQuery={setQuery} category={category} setCategory={setCategory} models={filteredModels} installedModels={engine?.ollama?.models ?? []} onNavigate={setPage} onToast={toast} />}
+          {page === 'library' && <LibraryPage query={query} setQuery={setQuery} category={category} setCategory={setCategory} entries={filteredModels} installedModels={engine?.ollama?.models ?? []} onNavigate={setPage} onSelectEntry={setSelectedEntry} onToast={toast} />}
+          {selectedEntry && <CatalogDetail entry={selectedEntry} onClose={() => setSelectedEntry(null)} onNavigate={(target) => { setSelectedEntry(null); setPage(target); }} />}
           {page === 'quick' && <QuickPage task={quickTask} setTask={setQuickTask} step={quickStep} setStep={setQuickStep} onToast={toast} />}
           {page === 'chat' && <ChatPage engine={engine} onToast={toast} />}
           {page === 'studio' && <StudioPage onToast={toast} />}
           {page === 'vision' && <VisionPage engine={engine} />}
           {page === 'live' && <LivePage onToast={toast} />}
-          {page === 'training' && <TrainingPage onQuick={openQuick} />}
+          {page === 'training' && <TrainingPage />}
           {page === 'outputs' && <OutputsPage />}
           {page === 'settings' && <SettingsPage engine={engine} onToast={toast} />}
         </div>
@@ -148,10 +146,6 @@ function App() {
   );
 }
 
-function PageHeading({ eyebrow, title, description, action }) {
-  return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>;
-}
-
 function HomePage({ engine, onNavigate, onQuick, onToast }) {
   return <>
     <div className="welcome-row"><div><div className="eyebrow"><Sparkles size={13} /> YEREL AI ÇALIŞMA ALANIN</div><h1>Merhaba, hoş geldin.</h1><p>Bugün hangi fikri denemek istersin?</p></div><button className="button button-secondary" onClick={() => onNavigate('library')}><Library size={16} /> Kütüphaneyi keşfet</button></div>
@@ -160,6 +154,7 @@ function HomePage({ engine, onNavigate, onQuick, onToast }) {
       <div className="hero-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit orbit-three" /><div className="core-glyph"><span /><span /><span /><span /></div><div className="float-chip chip-top"><Sparkles size={14} /> Model seçimi</div><div className="float-chip chip-bottom"><Zap size={14} /> Yerel öncelikli</div></div>
       <div className="hero-foot"><span><LockKeyhole size={13} /> Verin bilgisayarında kalacak şekilde tasarlanıyor</span><span>Önizleme sürümü <span className="tiny-dot" /></span></div>
     </section>
+    <div className="hub-count-strip"><button onClick={() => onNavigate('library')}><span className="hub-count-icon violet"><Library size={17}/></span><span><b>{library.length} açıklamalı açık kaynak kayıt</b><small>Görev · özellik · lisans · donanım · kurulum</small></span><ArrowRight size={14}/></button><button onClick={() => onNavigate('training')}><span className="hub-count-icon blue"><BookOpen size={17}/></span><span><b>{courses.length} ücretsiz öğrenme yolu</b><small>Adım adım konu anlatımı ve uygulama projeleri</small></span><ArrowRight size={14}/></button></div>
     <div className="section-heading"><div><h2>Ne yapmak istiyorsun?</h2><p>Bir görev seç, uygun araçlarla başlayalım.</p></div><button className="text-button" onClick={() => onNavigate('quick')}>Tüm işlemler <ArrowRight size={14} /></button></div>
     <div className="task-grid">{taskTiles.map((tile) => { const Icon = tile.icon; return <button className="task-card" key={tile.title} onClick={() => tile.category === 'Eğitim' ? onNavigate('training') : tile.category === 'Metin' ? onNavigate('chat') : tile.category === 'Görüntü' ? onNavigate('vision') : onQuick(tile.category)}><span className={`task-icon ${tile.tone}`}><Icon size={19} /></span><span className="task-card-copy"><b>{tile.title}</b><small>{tile.detail}</small></span><ArrowRight size={15} className="task-arrow" /></button>; })}</div>
     <div className="section-heading section-heading-spaced"><div><h2>Çalışma alanın</h2><p>Başlamak için yerel motoru bağlaman gerekecek.</p></div></div>
@@ -169,18 +164,6 @@ function HomePage({ engine, onNavigate, onQuick, onToast }) {
       <div className="status-card"><div className="status-card-heading"><span className="status-icon amber"><Activity size={17} /></span><span className="subtle-label">GEÇMİŞ</span></div><h3>Son deneyler</h3><p>Henüz tamamlanmış deney yok</p><button className="inline-link" onClick={() => onNavigate('training')}>Eğitim alanına git <ArrowRight size={13} /></button></div>
     </div>
     <div className="bottom-note"><ShieldCheck size={15} /><span><b>Yerel öncelikli.</b> Panel yerel motorun durumunu kontrol eder. Bir model yanıtı için ayrıca Ollama kurulu olmalı ve model bilgisayara indirilmelidir.</span><button onClick={() => onNavigate('settings')}>Teknik notlar</button></div>
-  </>;
-}
-
-function LibraryPage({ query, setQuery, category, setCategory, models: visibleModels, installedModels, onNavigate, onToast }) {
-  const categories = ['Tümü', 'Metin', 'Görüntü', 'Ses', 'Video', 'Veri'];
-  return <><PageHeading eyebrow="KEŞFET" title="Model kütüphanesi" description="Görevine uygun açık kaynak modelleri ve işlem şablonlarını bul." action={<button className="button button-primary" onClick={() => onToast('Model ekleme; lisans ve kaynak doğrulama adımıyla birlikte sonraki aşamada yapılacak.')}><Plus size={16} /> Model öner</button>} />
-    <div className="library-toolbar"><label className="search-box"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Model, görev veya sağlayıcı ara..." /><kbd>⌘ K</kbd></label><button className="button button-secondary filter-button"><ListFilter size={15} /> Filtreler</button></div>
-    <div className="filter-tabs">{categories.map((item) => <button className={category === item ? 'selected' : ''} key={item} onClick={() => setCategory(item)}>{item}{item === 'Tümü' && <span>{models.length}</span>}</button>)}</div>
-    <div className="installed-models"><div className="installed-heading"><div><h2>Bilgisayarında kurulu modeller</h2><p>Bu liste yerel Ollama kurulumundan canlı alınır.</p></div><span className={`runtime-badge ${installedModels.length ? 'runtime-on' : ''}`}><i />{installedModels.length ? `${installedModels.length} hazır` : 'Model bulunamadı'}</span></div>{installedModels.length ? <div className="installed-list">{installedModels.map((model) => <div className="installed-item" key={model.name}><span className="model-icon violet"><MessageSquareText size={17}/></span><div><b>{model.name}</b><small>{[model.parameter_size, model.quantization, model.family].filter(Boolean).join(' · ') || 'Yerel Ollama modeli'}</small></div><span className="installed-size">{model.size_bytes ? `${(model.size_bytes / (1024 ** 3)).toFixed(1)} GB` : ''}</span><button className="button button-secondary small-button" onClick={() => onNavigate('chat')}>Sohbeti aç <ArrowRight size={13}/></button></div>)}</div> : <div className="ollama-empty"><div><Cpu size={16}/></div><p><b>Henüz yerel model görünmüyor.</b> Ollama'yı kurup bir model indirdikten sonra burada listelenecek.</p><code>ollama pull qwen2.5:0.5b</code></div>}</div>
-    <div className="catalog-info"><span>{visibleModels.length} katalog örneği</span><span><i className="demo-dot" /> Katalog örnek veriler içeriyor</span></div>
-    <div className="model-grid">{visibleModels.map((model) => { const Icon = model.icon; return <article className="model-card" key={model.name}><div className="model-card-top"><span className={`model-icon ${model.color}`}><Icon size={18} /></span><button className="more-button" onClick={() => onToast(`${model.name}: bağlantı ve lisans doğrulaması ürünün sonraki aşamasında yapılacak.`)} aria-label="Model ayrıntıları"><MoreHorizontal size={19} /></button></div><div className="model-badge">{model.badge}</div><h3>{model.name}</h3><p>{model.task}</p><div className="model-meta"><span>{model.provider}</span><span>{model.size}</span></div><button className="model-open" onClick={() => model.category === 'Metin' ? onNavigate('chat') : model.name === 'Qwen2.5-VL 3B' ? onNavigate('vision') : onToast(`${model.name} entegrasyonu sonraki işlem aşamasında eklenecek.`)}>{model.category === 'Metin' ? 'Yerel sohbeti aç' : model.name === 'Qwen2.5-VL 3B' ? 'Görüntü analizini aç' : 'Ayrıntıları gör'} <ArrowRight size={14} /></button></article>; })}</div>
-    <div className="license-note"><ShieldCheck size={16} /><div><b>Her modelin lisansını ayrı kontrol et.</b><span>Kod lisansı, model ağırlıklarının lisansıyla aynı olmayabilir. Kataloğa kaynak ve kullanım koşullarını ekleyeceğiz.</span></div></div>
   </>;
 }
 
@@ -372,12 +355,6 @@ function LivePage({ onToast }) {
 }
 function ScanIcon({ size = 16 }) { return <span className="scan-glyph" style={{ width: size, height: size }} />; }
 
-function TrainingPage({ onQuick }) {
-  return <><PageHeading eyebrow="EĞİTİM VE DENEYLER" title="Eğitim alanı" description="Eğitim görevlerini, ayarları ve sonuçları takip edeceğin yer." action={<button className="button button-primary" onClick={() => onQuick('Eğitim')}><Plus size={16} /> Eğitim tasarla</button>} />
-    <div className="empty-state-card"><div className="empty-illustration"><div className="empty-orbit" /><BarChart3 size={26} /></div><div className="eyebrow">İLK DENEYİNİ OLUŞTUR</div><h2>Henüz bir eğitim görevi yok</h2><p>Bir veri seti ve model seçtiğinde eğitim ilerlemesini, metrikleri ve deney geçmişini burada göreceksin.</p><button className="button button-primary" onClick={() => onQuick('Eğitim')}><Sparkles size={15} /> Eğitim akışını başlat</button></div>
-    <div className="info-strip"><div><Gauge size={17}/><span><b>Kaynak farkındalığı</b><small>GPU belleği ve depolama gereksinimleri çalıştırmadan önce gösterilecek.</small></span></div><div><Clock3 size={17}/><span><b>Tekrarlanabilir deneyler</b><small>Model, veri ve ayar sürümleri birlikte kaydedilecek.</small></span></div></div>
-  </>;
-}
 function OutputsPage() {
   return <><PageHeading eyebrow="ÇIKTILAR" title="Sonuçların" description="Üretilen dosyalar, deney raporları ve dışa aktarılan modeller." /><div className="empty-state-card output-empty"><div className="empty-illustration"><FolderOpen size={25}/></div><h2>Henüz kaydedilmiş sonuç yok</h2><p>Bir işlem veya eğitim tamamlandığında sonuçların burada listelenecek. Bu prototip dosya oluşturmuyor.</p><span className="button button-secondary static-button"><HardDrive size={15}/> Yerel çıktı alanı hazır değil</span></div><div className="output-footnote"><LockKeyhole size={14}/> Çıktılar varsayılan olarak bilgisayarında saklanacak şekilde tasarlanıyor.</div></>;
 }

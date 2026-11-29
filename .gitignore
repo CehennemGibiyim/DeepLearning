@@ -9,5 +9,6 @@ __pycache__/
 *.py[cod]
 models/
 data/
+!/src/data/
 outputs/
 .DS_Store

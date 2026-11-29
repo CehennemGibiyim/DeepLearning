@@ -1,10 +1,10 @@
 # Derinlik
 
-Derinlik, farklı derin öğrenme görevlerini tek bir yerel çalışma alanında toplamayı hedefleyen web arayüzü prototipidir.
+Derinlik, açık kaynak derin öğrenme araçlarını açıklamalı kütüphanede toplayan ve yerel model çalıştırma/eğitim akışlarını tek panelde sunmayı hedefleyen bir web çalışma alanıdır.
 
 ## Şu anki aşama: Yerel motor, metin ve görsel çıkarımı
 
-Arayüzde Genel Bakış, Model Kütüphanesi, Hızlı İşlem sihirbazı, AI Stüdyosu, Görüntü Analizi, Canlı Medya, Eğitimler, Sonuçlar, Yerel Sohbet ve Ayarlar ekranları bulunur. Katalogdaki örnek kartlar tanıtım amaçlıdır; bilgisayarda gerçekten kurulu modeller ayrı bir listede Ollama'dan sorgulanır.
+Arayüzde Genel Bakış, Model Kütüphanesi, Hızlı İşlem sihirbazı, AI Stüdyosu, Görüntü Analizi, Canlı Medya, Eğitimler, Sonuçlar, Yerel Sohbet ve Ayarlar ekranları bulunur. Kütüphane; PyTorch/Transformers/Ollama, görüntü-ses-graf-zaman serisi araçları ve CNN/Transformer/U-Net/LLM gibi model ailelerini açıklayan 44 küratörlü kayıt içerir. Eğitim alanında 22 öğrenme yolu ve 88 ders adımı vardır; ders ilerlemesi tarayıcıda saklanır. Bu sayılar “tüm açık kaynakların eksiksiz listesi” iddiası değildir: her kayıt görev, lisans, bakım durumu ve yerel kullanım şartları kontrol edilerek genişletilir. Gerçekten kurulu modeller ayrı olarak Ollama'dan sorgulanır.
 
 Python yerel motoru standart kütüphane ile `/api/health`, `/api/models`, `/api/chat` ve `/api/vision` uç noktalarını sunar. Metin ve görsel istekleri yalnızca bilgisayarda kurulu Ollama modeline iletilir. Görsel analizi JPEG, PNG ve WebP dosyalarını destekler, dosya başına 10 MB sınırı uygular ve görselleri diske yazmaz. Ollama ya da uygun model kurulu değilse arayüz bunu bildirir; sahte yanıt üretmez. Servis varsayılan olarak yalnızca `127.0.0.1:8765` üzerinde dinler. Model ağırlıkları ve kullanıcı dosyaları Git'e eklenmez.
 
