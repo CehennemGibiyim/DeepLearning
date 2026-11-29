@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - arena/d52f9df9-deeplearning
   workflow_dispatch:
 
 permissions:
