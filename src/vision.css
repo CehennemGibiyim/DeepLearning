@@ -2,3 +2,8 @@
 @media(max-width:800px){.vision-layout{grid-template-columns:1fr}.vision-result-panel{min-height:420px}.vision-result-empty{min-height:300px}}
 @media(max-width:560px){.vision-input-panel,.vision-result-panel{padding:11px}.image-drop{height:165px}.vision-result-panel{min-height:450px}.vision-setup{max-width:100%}}
 .answer-copy{margin-left:auto}
+.image-drop.dragging{border-color:#a995ff;background:#1d1a2e;box-shadow:0 0 0 3px #8a69ff33}
+.prompt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.prompt-chips button{border:1px solid #303642;background:#171b24;color:#b9c0cd;border-radius:20px;padding:5px 8px;font-size:8px;cursor:pointer;text-align:left}
+.prompt-chips button:hover,.prompt-chips button.selected{border-color:#7965c5;color:#d3c8f6;background:#211e2e}
+.vision-meta{margin-top:10px;padding-top:9px;border-top:1px solid #2d323d;color:#87909d;font-size:8px}
