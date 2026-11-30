@@ -67,3 +67,48 @@ class LocalEngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StreamingChatTests(unittest.TestCase):
+    def test_history_is_sent_and_sanitized(self):
+        captured = {}
+        def fake_request(path, payload=None, timeout=None):
+            captured.update(payload)
+            return {"model": "tiny-model", "message": {"content": "ok"}, "done": True}
+        history = [
+            {"role": "user", "content": "onceki soru"},
+            {"role": "assistant", "content": "onceki yanit"},
+            {"role": "system", "content": "yoksayilmali"},
+            {"role": "user", "content": ""},
+        ]
+        with patch.object(server, "local_models", return_value=[{"name": "tiny-model"}]), patch.object(server, "_ollama_request", side_effect=fake_request):
+            result = server.run_chat("tiny-model", "yeni soru", history)
+        self.assertEqual(result["content"], "ok")
+        self.assertEqual(captured["messages"], [
+            {"role": "user", "content": "onceki soru"},
+            {"role": "assistant", "content": "onceki yanit"},
+            {"role": "user", "content": "yeni soru"},
+        ])
+
+    def test_stream_chat_yields_tokens_then_done(self):
+        lines = [
+            b'{"model":"tiny-model","message":{"role":"assistant","content":"Mer"},"done":false}\n',
+            b'{"model":"tiny-model","message":{"role":"assistant","content":"haba"},"done":false}\n',
+            b'{"model":"tiny-model","message":{"role":"assistant","content":""},"done":true,"total_duration":9,"prompt_eval_count":3,"eval_count":2}\n',
+        ]
+        class FakeResponse:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def __iter__(self): return iter(lines)
+        with patch.object(server, "local_models", return_value=[{"name": "tiny-model"}]), patch.object(server, "_ollama_stream_request", return_value=FakeResponse()) as req:
+            events = list(server.stream_chat("tiny-model", "selam"))
+        self.assertEqual([e["type"] for e in events], ["token", "token", "done"])
+        self.assertEqual("".join(e.get("content", "") for e in events), "Merhaba")
+        self.assertEqual(events[-1]["completion_tokens"], 2)
+        self.assertTrue(req.call_args.args[1]["stream"])
+
+    def test_stream_chat_rejects_uninstalled_model(self):
+        with patch.object(server, "local_models", return_value=[]), patch.object(server, "_ollama_stream_request") as req:
+            with self.assertRaisesRegex(LookupError, "yüklü değil"):
+                list(server.stream_chat("yok", "selam"))
+            req.assert_not_called()
