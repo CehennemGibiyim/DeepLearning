@@ -4,8 +4,27 @@ import {
   ChevronRight, CircleHelp, Clock3, Cpu, Database, FileImage, Film, FolderOpen, Gauge,
   HardDrive, Layers3, LayoutDashboard, Library, ListFilter, LockKeyhole,
   MessageSquareText, Monitor, MoreHorizontal, Plus, Search, Settings2, ShieldCheck,
-  Sparkles, Video, WandSparkles, X, Zap,
+  Sparkles, Video, WandSparkles, X, Zap, Copy,
 } from 'lucide-react';
+
+function CopyButton({ text, label = 'Kopyala' }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+  return <button type="button" className="copy-button" onClick={copy} aria-live="polite" title={label}>{copied ? <Check size={13} /> : <Copy size={13} />}{copied ? 'Kopyalandı' : label}</button>;
+}
 
 const sections = [
   { id: 'home', label: 'Genel Bakış', icon: LayoutDashboard, group: 'ÇALIŞMA ALANI' },
@@ -65,6 +84,20 @@ function App() {
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPage('library');
+        setMenuOpen(false);
+        window.setTimeout(() => document.getElementById('library-search')?.focus(), 60);
+      }
+      if (event.key === 'Escape') { setMenuOpen(false); setNotice(''); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const current = sections.find((item) => item.id === page) ?? sections[0];
   const filteredModels = useMemo(() => models.filter((model) => {
     const matchesQuery = `${model.name} ${model.task} ${model.category} ${model.provider}`.toLowerCase().includes(query.toLowerCase());
@@ -100,7 +133,7 @@ function App() {
             const Icon = item.icon;
             return <Fragment key={item.id}>
               {item.group && <div className="nav-group-label">{item.group}</div>}
-              <button className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => { setPage(item.id); setMenuOpen(false); }}>
+              <button className={`nav-item ${page === item.id ? 'active' : ''}`} aria-current={page === item.id ? 'page' : undefined} onClick={() => { setPage(item.id); setMenuOpen(false); }}>
                 <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
                 {item.id === 'training' && <span className="nav-count">0</span>}
               </button>
@@ -143,7 +176,7 @@ function App() {
         </div>
       </main>
       {menuOpen && <button className="mobile-scrim" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat" />}
-      {notice && <div className="toast"><Check size={16} />{notice}<button onClick={() => setNotice('')} aria-label="Kapat"><X size={15} /></button></div>}
+      {notice && <div className="toast" role="status" aria-live="polite"><Check size={16} />{notice}<button onClick={() => setNotice('')} aria-label="Kapat"><X size={15} /></button></div>}
     </div>
   );
 }
@@ -175,7 +208,7 @@ function HomePage({ engine, onNavigate, onQuick, onToast }) {
 function LibraryPage({ query, setQuery, category, setCategory, models: visibleModels, installedModels, onNavigate, onToast }) {
   const categories = ['Tümü', 'Metin', 'Görüntü', 'Ses', 'Video', 'Veri'];
   return <><PageHeading eyebrow="KEŞFET" title="Model kütüphanesi" description="Görevine uygun açık kaynak modelleri ve işlem şablonlarını bul." action={<button className="button button-primary" onClick={() => onToast('Model ekleme; lisans ve kaynak doğrulama adımıyla birlikte sonraki aşamada yapılacak.')}><Plus size={16} /> Model öner</button>} />
-    <div className="library-toolbar"><label className="search-box"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Model, görev veya sağlayıcı ara..." /><kbd>⌘ K</kbd></label><button className="button button-secondary filter-button"><ListFilter size={15} /> Filtreler</button></div>
+    <div className="library-toolbar"><label className="search-box"><Search size={16} /><input id="library-search" type="search" aria-label="Model ara" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Model, görev veya sağlayıcı ara... (⌘K)" /><kbd aria-hidden="true">⌘ K</kbd></label><button className="button button-secondary filter-button"><ListFilter size={15} /> Filtreler</button></div>
     <div className="filter-tabs">{categories.map((item) => <button className={category === item ? 'selected' : ''} key={item} onClick={() => setCategory(item)}>{item}{item === 'Tümü' && <span>{models.length}</span>}</button>)}</div>
     <div className="installed-models"><div className="installed-heading"><div><h2>Bilgisayarında kurulu modeller</h2><p>Bu liste yerel Ollama kurulumundan canlı alınır.</p></div><span className={`runtime-badge ${installedModels.length ? 'runtime-on' : ''}`}><i />{installedModels.length ? `${installedModels.length} hazır` : 'Model bulunamadı'}</span></div>{installedModels.length ? <div className="installed-list">{installedModels.map((model) => <div className="installed-item" key={model.name}><span className="model-icon violet"><MessageSquareText size={17}/></span><div><b>{model.name}</b><small>{[model.parameter_size, model.quantization, model.family].filter(Boolean).join(' · ') || 'Yerel Ollama modeli'}</small></div><span className="installed-size">{model.size_bytes ? `${(model.size_bytes / (1024 ** 3)).toFixed(1)} GB` : ''}</span><button className="button button-secondary small-button" onClick={() => onNavigate('chat')}>Sohbeti aç <ArrowRight size={13}/></button></div>)}</div> : <div className="ollama-empty"><div><Cpu size={16}/></div><p><b>Henüz yerel model görünmüyor.</b> Ollama'yı kurup bir model indirdikten sonra burada listelenecek.</p><code>ollama pull qwen2.5:0.5b</code></div>}</div>
     <div className="catalog-info"><span>{visibleModels.length} katalog örneği</span><span><i className="demo-dot" /> Katalog örnek veriler içeriyor</span></div>
@@ -246,8 +279,8 @@ function ChatPage({ engine }) {
 
   return <><PageHeading eyebrow="YEREL MODEL" title="Sohbet laboratuvarı" description="Ollama üzerinde bilgisayarına kurduğun modellerle doğrudan konuş." action={<span className={`runtime-badge ${models.length ? 'runtime-on' : ''}`}><i />{models.length ? `${models.length} model` : 'Model bekleniyor'}</span>} />
     <div className="chat-layout"><div className="chat-head"><div><span className="status-icon lavender"><MessageSquareText size={17}/></span><div><b>Yerel sohbet</b><small>{engine ? (engine.ollama?.available ? 'İstekler bu bilgisayardaki Ollama servisine gider.' : 'Yerel API açık; Ollama servisi henüz yanıt vermiyor.') : 'Yerel motor bağlantısı bekleniyor.'}</small></div></div><label className="chat-model-select"><span>MODEL</span><select value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!models.length}><option value="">Model seç</option>{models.map((model) => <option key={model.name} value={model.name}>{model.name}</option>)}</select><ChevronDown size={14}/></label></div>
-      <div className="chat-messages">{messages.length === 0 ? <div className="chat-empty"><div className="empty-illustration"><MessageSquareText size={24}/></div><h2>Yerel modelinle konuş</h2><p>Mesajların bu uygulamadaki yerel motor üzerinden Ollama'ya iletilir.</p>{!models.length && <div className="chat-setup"><b>{engine?.ollama?.available ? 'Ollama çalışıyor ancak yüklü model bulunamadı.' : 'Ollama veya model henüz hazır değil.'}</b><span>Bilgisayarında Ollama kurduktan sonra terminalde çalıştır:</span><code>ollama pull qwen2.5:0.5b</code><small>Model indirildikten sonra bu ekranı yenile.</small></div>}<div className="prompt-suggestions">{['Kendini kısaca tanıt.', 'Derin öğrenme nedir?', 'Bir öğrenme planı öner.'].map((prompt) => <button key={prompt} onClick={() => setDraft(prompt)}>{prompt}<ArrowRight size={13}/></button>)}</div></div> : <div className="message-list">{messages.map((item, index) => <div className={`chat-message ${item.role}`} key={`${index}-${item.role}`}><span className="message-avatar">{item.role === 'user' ? 'K' : <Sparkles size={14}/>}</span><div className="message-body"><div className="message-label">{item.role === 'user' ? 'Sen' : item.model || selectedModel}</div><p>{item.content}</p>{item.tokens ? <small>{item.tokens} çıktı tokenı</small> : null}</div></div>)}{busy && <div className="chat-message assistant"><span className="message-avatar"><Sparkles size={14}/></span><div className="message-body"><div className="message-label">{selectedModel}</div><p className="thinking"><i/><i/><i/> Model yanıt hazırlıyor…</p></div></div>}</div>}</div>
-      <form className="chat-composer" onSubmit={send}><textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={models.length ? 'Mesajını yaz… (Enter ile gönder, Shift + Enter ile alt satır)' : 'Önce bir yerel model yükle…'} rows={2} maxLength={8000} /><div className="composer-footer"><span><LockKeyhole size={13}/> Yerel motor · 8.000 karaktere kadar</span><button className="button button-primary" disabled={!draft.trim() || busy}><span>{busy ? 'Yanıt bekleniyor' : 'Gönder'}</span><ArrowRight size={14}/></button></div></form>
+      <div className="chat-messages">{messages.length === 0 ? <div className="chat-empty"><div className="empty-illustration"><MessageSquareText size={24}/></div><h2>Yerel modelinle konuş</h2><p>Mesajların bu uygulamadaki yerel motor üzerinden Ollama'ya iletilir.</p>{!models.length && <div className="chat-setup"><b>{engine?.ollama?.available ? 'Ollama çalışıyor ancak yüklü model bulunamadı.' : 'Ollama veya model henüz hazır değil.'}</b><span>Bilgisayarında Ollama kurduktan sonra terminalde çalıştır:</span><code>ollama pull qwen2.5:0.5b</code><small>Model indirildikten sonra bu ekranı yenile.</small></div>}<div className="prompt-suggestions">{['Kendini kısaca tanıt.', 'Derin öğrenme nedir?', 'Bir öğrenme planı öner.'].map((prompt) => <button key={prompt} onClick={() => setDraft(prompt)}>{prompt}<ArrowRight size={13}/></button>)}</div></div> : <div className="message-list" aria-live="polite">{messages.map((item, index) => <div className={`chat-message ${item.role}`} key={`${index}-${item.role}`}><span className="message-avatar">{item.role === 'user' ? 'K' : <Sparkles size={14}/>}</span><div className="message-body"><div className="message-label">{item.role === 'user' ? 'Sen' : item.model || selectedModel}{item.role === 'assistant' && <CopyButton text={item.content} />}</div><p>{item.content}</p>{item.tokens ? <small>{item.tokens} çıktı tokenı</small> : null}</div></div>)}{busy && <div className="chat-message assistant"><span className="message-avatar"><Sparkles size={14}/></span><div className="message-body"><div className="message-label">{selectedModel}</div><p className="thinking"><i/><i/><i/> Model yanıt hazırlıyor…</p></div></div>}</div>}</div>
+      <form className="chat-composer" onSubmit={send}><textarea aria-label="Mesajın" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={models.length ? 'Mesajını yaz… (Enter ile gönder, Shift + Enter ile alt satır)' : 'Önce bir yerel model yükle…'} rows={2} maxLength={8000} /><div className="composer-footer"><span><LockKeyhole size={13}/> Yerel motor · 8.000 karaktere kadar</span><button className="button button-primary" disabled={!draft.trim() || busy}><span>{busy ? 'Yanıt bekleniyor' : 'Gönder'}</span><ArrowRight size={14}/></button></div></form>
       {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
       <div className="chat-disclaimer"><ShieldCheck size={14}/> Model yanıtları yerel modelin çıktısıdır; doğruluğunu kontrol et. Kullandığın modelin lisansını ayrıca incele.</div>
     </div>
@@ -351,7 +384,7 @@ function VisionPage({ engine }) {
       <div className="vision-local-note"><ShieldCheck size={14}/><span>Görsel, tarayıcı belleğinden yerel API'ye gönderilir. Sunucuya veya GitHub'a kaydedilmez.</span></div>
     </form>
     <section className="vision-result-panel"><div className="vision-panel-heading"><div><b>Analiz sonucu</b><small>Model yanıtı ve işlem durumu</small></div>{answer && <span className="runtime-badge runtime-on"><i/>Tamamlandı</span>}</div>
-      {answer ? <div className="vision-answer"><div className="answer-model"><span className="model-icon violet"><Sparkles size={16}/></span><span><b>{selectedModel}</b><small>Yerel model yanıtı</small></span></div><p>{answer}</p></div> : <div className="vision-result-empty"><div className="empty-illustration"><FileImage size={24}/></div><h2>Analiz sonucu burada</h2><p>Görseli seçip bir soru yaz. Sonuç, yerel görsel modeli çalıştırıldığında burada görünecek.</p>{!visionModels.length && <div className="vision-setup"><b>Ollama'da kurulu görsel modeli bulunamadı.</b><span>Ollama çalışırken terminalde şu komutu çalıştır:</span><code>ollama pull qwen2.5vl:3b</code><small>İndirme tamamlanınca <button type="button" onClick={refreshModels}>model listesini yenile</button>.</small></div>}</div>}
+      {answer ? <div className="vision-answer"><div className="answer-model"><span className="model-icon violet"><Sparkles size={16}/></span><span><b>{selectedModel}</b><small>Yerel model yanıtı</small></span><span className="answer-copy"><CopyButton text={answer} label="Yanıtı kopyala" /></span></div><p>{answer}</p></div> : <div className="vision-result-empty"><div className="empty-illustration"><FileImage size={24}/></div><h2>Analiz sonucu burada</h2><p>Görseli seçip bir soru yaz. Sonuç, yerel görsel modeli çalıştırıldığında burada görünecek.</p>{!visionModels.length && <div className="vision-setup"><b>Ollama'da kurulu görsel modeli bulunamadı.</b><span>Ollama çalışırken terminalde şu komutu çalıştır:</span><code>ollama pull qwen2.5vl:3b</code><small>İndirme tamamlanınca <button type="button" onClick={refreshModels}>model listesini yenile</button>.</small></div>}</div>}
       {busy && <div className="vision-loading"><span className="loading-orb"><Sparkles size={17}/></span><b>Model görseli inceliyor…</b><small>İlk çalıştırma model boyutuna ve donanıma göre zaman alabilir.</small></div>}
       {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
       <div className="vision-safety"><ShieldCheck size={14}/><span>Sonuçlar model tahminidir. Kritik kararlar için çıktıyı ayrıca doğrula.</span></div>
@@ -383,7 +416,7 @@ function OutputsPage() {
 }
 function SettingsPage({ engine, onToast }) {
   return <><PageHeading eyebrow="TERCİHLER" title="Ayarlar" description="Yerel çalışma motoru, gizlilik ve uygulama tercihleri." />
-    <div className="settings-layout"><div className="settings-nav"><button className="selected"><Cpu size={16}/> Yerel motor</button><button onClick={() => onToast('Gizlilik tercihleri sonraki adımda yapılandırılacak.')}><ShieldCheck size={16}/> Gizlilik</button><button onClick={() => onToast('Görünüm tercihleri sonraki adımda yapılandırılacak.')}><Monitor size={16}/> Görünüm</button></div><section className="settings-content"><div className="settings-title"><span className="status-icon lavender"><Cpu size={17}/></span><div><h2>Yerel çalışma motoru</h2><p>Modellerin bilgisayarında çalışmasını sağlayan servis.</p></div><span className={`offline-pill ${engine ? 'online-pill' : ''}`}>{engine ? 'Bağlı' : 'Bağlı değil'}</span></div><div className={`settings-alert ${engine ? 'settings-success' : ''}`}><CircleHelp size={17}/><div><b>{engine ? `Derinlik motoru ${engine.version} çalışıyor` : 'Derinlik motoru çalışmıyor'}</b><p>{engine ? `Python ${engine.python} · ${engine.platform} · ${engine.cpu_threads ?? '—'} mantıksal CPU iş parçacığı. Ollama ${engine.ollama?.available ? 'bağlı' : 'henüz bağlı değil'}.` : 'Aşağıdaki komutla yerel API servisini başlat. Servis yalnızca bu bilgisayardaki 127.0.0.1 adresinde dinler.'}</p></div></div>{!engine && <div className="engine-command"><span>Terminal · proje klasöründe</span><code>python engine/server.py</code></div>}<div className="setting-row"><div><b>API adresi</b><span>Arayüz bu servise aynı bilgisayardan bağlanır.</span></div><span className={engine ? 'local-mode' : 'disabled-value'}>{engine ? '127.0.0.1:8765' : 'Yanıt yok'}</span></div><div className="setting-row"><div><b>Yerel model sağlayıcısı</b><span>Ollama üzerinden kurduğun modelleri listeler ve çalıştırır.</span></div><span className={engine?.ollama?.available ? 'local-mode' : 'disabled-value'}>{engine?.ollama?.available ? `${engine.ollama.models.length} model` : 'Ollama bağlı değil'}</span></div><div className="setting-row"><div><b>Örnek küçük model</b><span>İndirme, Ollama tarafından bilgisayarında yapılır.</span></div><code className="inline-code">ollama pull qwen2.5:0.5b</code></div><div className="setting-row"><div><b>Çalıştırma modu</b><span>İstekler yerel motor ve yerel Ollama servisi üzerinden gider.</span></div><span className="local-mode"><LockKeyhole size={13}/> Yerel öncelikli</span></div><button className="button button-secondary" onClick={() => { fetch('/api/health').then((response) => { if (!response.ok) throw new Error(); return response.json(); }).then(() => onToast('Yerel motor yanıt veriyor.')).catch(() => onToast('Yerel motor yanıt vermiyor. Terminalden python engine/server.py çalıştır.')); }}><Activity size={15}/> Bağlantıyı test et</button></section></div>
+    <div className="settings-layout"><div className="settings-nav"><button className="selected"><Cpu size={16}/> Yerel motor</button><button onClick={() => onToast('Gizlilik tercihleri sonraki adımda yapılandırılacak.')}><ShieldCheck size={16}/> Gizlilik</button><button onClick={() => onToast('Görünüm tercihleri sonraki adımda yapılandırılacak.')}><Monitor size={16}/> Görünüm</button></div><section className="settings-content"><div className="settings-title"><span className="status-icon lavender"><Cpu size={17}/></span><div><h2>Yerel çalışma motoru</h2><p>Modellerin bilgisayarında çalışmasını sağlayan servis.</p></div><span className={`offline-pill ${engine ? 'online-pill' : ''}`}>{engine ? 'Bağlı' : 'Bağlı değil'}</span></div><div className={`settings-alert ${engine ? 'settings-success' : ''}`}><CircleHelp size={17}/><div><b>{engine ? `Derinlik motoru ${engine.version} çalışıyor` : 'Derinlik motoru çalışmıyor'}</b><p>{engine ? `Python ${engine.python} · ${engine.platform} · ${engine.cpu_threads ?? '—'} mantıksal CPU iş parçacığı. Ollama ${engine.ollama?.available ? 'bağlı' : 'henüz bağlı değil'}.` : 'Aşağıdaki komutla yerel API servisini başlat. Servis yalnızca bu bilgisayardaki 127.0.0.1 adresinde dinler.'}</p></div></div>{!engine && <div className="engine-command"><span>Terminal · proje klasöründe</span><code>python engine/server.py</code><CopyButton text="python engine/server.py" label="Komutu kopyala" /></div>}<div className="setting-row"><div><b>API adresi</b><span>Arayüz bu servise aynı bilgisayardan bağlanır.</span></div><span className={engine ? 'local-mode' : 'disabled-value'}>{engine ? '127.0.0.1:8765' : 'Yanıt yok'}</span></div><div className="setting-row"><div><b>Yerel model sağlayıcısı</b><span>Ollama üzerinden kurduğun modelleri listeler ve çalıştırır.</span></div><span className={engine?.ollama?.available ? 'local-mode' : 'disabled-value'}>{engine?.ollama?.available ? `${engine.ollama.models.length} model` : 'Ollama bağlı değil'}</span></div><div className="setting-row"><div><b>Örnek küçük model</b><span>İndirme, Ollama tarafından bilgisayarında yapılır.</span></div><span className="setting-command"><code className="inline-code">ollama pull qwen2.5:0.5b</code><CopyButton text="ollama pull qwen2.5:0.5b" label="Komutu kopyala" /></span></div><div className="setting-row"><div><b>Çalıştırma modu</b><span>İstekler yerel motor ve yerel Ollama servisi üzerinden gider.</span></div><span className="local-mode"><LockKeyhole size={13}/> Yerel öncelikli</span></div><button className="button button-secondary" onClick={() => { fetch('/api/health').then((response) => { if (!response.ok) throw new Error(); return response.json(); }).then(() => onToast('Yerel motor yanıt veriyor.')).catch(() => onToast('Yerel motor yanıt vermiyor. Terminalden python engine/server.py çalıştır.')); }}><Activity size={15}/> Bağlantıyı test et</button></section></div>
   </>;
 }
 
