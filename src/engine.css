@@ -22,3 +22,10 @@ textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px
 .copy-button.danger{color:#e39a9a}
 .result-prompt{font-size:9px;color:#9aa3b2;margin:10px 0 5px;line-height:1.6}
 .result-content{font-size:10px;color:#d6dae2;line-height:1.7;margin:5px 0 0;white-space:pre-wrap}
+.live-stage{min-height:300px;display:grid;place-items:center;background:#0b0e14}
+.live-video{width:100%;max-height:420px;object-fit:contain;background:#000}
+.preview-actions{display:flex;gap:7px}
+.captured-thumb{height:34px;border-radius:5px;border:1px solid #39404d}
+.live-setup{margin-top:9px}
+.live-loading{min-height:120px}
+.live-answer{margin-top:11px;text-align:left}
