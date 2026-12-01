@@ -10,3 +10,15 @@ textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px
 .answer-copy{margin-left:auto}
 .chat-head-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .stream-caret{color:#a995ff;animation:loading-pulse 1s infinite alternate}
+.button-row{display:inline-flex;gap:8px;flex-wrap:wrap}
+.results-list{display:grid;gap:10px}
+.result-card{background:#11151c;border:1px solid #292e39;border-radius:9px;padding:13px}
+.result-card-head{display:flex;gap:10px;align-items:center}
+.result-card-title{display:flex;flex-direction:column;gap:3px;min-width:0}
+.result-card-title b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result-card-title small{font-size:8px;color:#868e9b}
+.result-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.result-actions .copy-button{margin-left:0}
+.copy-button.danger{color:#e39a9a}
+.result-prompt{font-size:9px;color:#9aa3b2;margin:10px 0 5px;line-height:1.6}
+.result-content{font-size:10px;color:#d6dae2;line-height:1.7;margin:5px 0 0;white-space:pre-wrap}
