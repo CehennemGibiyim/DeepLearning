@@ -30,7 +30,7 @@ const RESULTS_KEY = 'derinlik-results-v1';
 function readResults() {
   try {
     const raw = JSON.parse(localStorage.getItem(RESULTS_KEY) || '[]');
-    return Array.isArray(raw) ? raw.filter((r) => r && (r.type === 'chat' || r.type === 'vision') && typeof r.content === 'string') : [];
+    return Array.isArray(raw) ? raw.filter((r) => r && ['chat', 'vision', 'training'].includes(r.type) && typeof r.content === 'string') : [];
   } catch { return []; }
 }
 function addResult(entry) {
@@ -488,12 +488,190 @@ function LivePage({ onToast }) {
 }
 function ScanIcon({ size = 16 }) { return <span className="scan-glyph" style={{ width: size, height: size }} />; }
 
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      row.push(cell); cell = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== '')) rows.push(row);
+  if (rows.length < 2) throw new Error('CSV en az bir başlık ve bir veri satırı içermeli.');
+  const headers = rows[0].map((h, i) => h.trim() || `sutun_${i + 1}`);
+  return rows.slice(1).map((cells) => Object.fromEntries(headers.map((h, i) => [h, (cells[i] ?? '').trim()])));
+}
+
+const SAMPLE_CSV = `calisma_saati,devamsizlik,onceki_not,sinav_notu,gecti
+2,4,55,48,0
+5,1,72,78,1
+8,0,85,92,1
+3,3,60,57,0
+7,1,78,84,1
+4,2,66,63,0
+9,0,90,96,1
+1,5,45,38,0
+6,1,74,81,1
+5,2,69,71,1
+3,4,58,52,0
+8,1,83,89,1
+4,3,64,60,0
+7,0,80,87,1
+2,5,50,44,0
+6,2,71,76,1
+9,1,88,93,1
+3,2,62,59,0
+5,1,70,74,1
+4,4,61,55,0
+7,2,77,82,1
+8,0,86,90,1
+2,3,54,47,0
+6,1,75,80,1
+5,3,67,66,0
+9,0,91,97,1
+1,4,48,41,0
+7,1,79,85,1
+4,2,65,62,0
+8,1,84,88,1`;
+
 function TrainingPage({ onQuick }) {
-  return <><PageHeading eyebrow="EĞİTİM VE DENEYLER" title="Eğitim alanı" description="Eğitim görevlerini, ayarları ve sonuçları takip edeceğin yer." action={<button className="button button-primary" onClick={() => onQuick('Eğitim')}><Plus size={16} /> Eğitim tasarla</button>} />
-    <div className="empty-state-card"><div className="empty-illustration"><div className="empty-orbit" /><BarChart3 size={26} /></div><div className="eyebrow">İLK DENEYİNİ OLUŞTUR</div><h2>Henüz bir eğitim görevi yok</h2><p>Bir veri seti ve model seçtiğinde eğitim ilerlemesini, metrikleri ve deney geçmişini burada göreceksin.</p><button className="button button-primary" onClick={() => onQuick('Eğitim')}><Sparkles size={15} /> Eğitim akışını başlat</button></div>
-    <div className="info-strip"><div><Gauge size={17}/><span><b>Kaynak farkındalığı</b><small>GPU belleği ve depolama gereksinimleri çalıştırmadan önce gösterilecek.</small></span></div><div><Clock3 size={17}/><span><b>Tekrarlanabilir deneyler</b><small>Model, veri ve ayar sürümleri birlikte kaydedilecek.</small></span></div></div>
+  const [fileName, setFileName] = useState('');
+  const [data, setData] = useState([]);
+  const [target, setTarget] = useState('');
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+  const [running, setRunning] = useState(false);
+  const columns = data.length ? Object.keys(data[0]) : [];
+  const numericColumns = columns.filter((col) => data.some((r) => r[col] !== '' && !Number.isNaN(Number(r[col]))) && data.filter((r) => r[col] !== '').every((r) => !Number.isNaN(Number(r[col]))));
+  const targetNumeric = target && numericColumns.includes(target);
+  const targetValues = target ? data.map((r) => r[target]).filter((v) => v !== '') : [];
+  const uniqueTargets = [...new Set(targetValues)];
+  const taskType = !target ? '' : (targetNumeric && uniqueTargets.length > 10 ? 'Regresyon' : 'Sınıflandırma');
+
+  const loadText = (text, name) => {
+    try {
+      const parsed = parseCsv(text);
+      if (parsed.length > 5000) throw new Error('Tarayıcı deneyi için en fazla 5.000 satır destekleniyor.');
+      setData(parsed); setFileName(name); setResult(null); setError('');
+      const cols = Object.keys(parsed[0]);
+      setTarget(cols[cols.length - 1] || '');
+    } catch (err) { setError(err.message || 'CSV okunamadı.'); setData([]); setFileName(''); }
+  };
+  const chooseFile = (event) => {
+    const selected = event.target.files?.[0];
+    event.target.value = '';
+    if (!selected) return;
+    if (!/\.csv$/i.test(selected.name) && selected.type !== 'text/csv') { setError('Lütfen bir .csv dosyası seç.'); return; }
+    if (selected.size > 5 * 1024 * 1024) { setError('CSV boyutu 5 MB sınırını aşıyor.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => loadText(String(reader.result ?? ''), selected.name);
+    reader.onerror = () => setError('Dosya okunamadı.');
+    reader.readAsText(selected);
+  };
+
+  const columnStats = (col) => {
+    const values = data.map((r) => r[col]).filter((v) => v !== '');
+    const missing = data.length - values.length;
+    if (numericColumns.includes(col)) {
+      const nums = values.map(Number);
+      const mean = nums.reduce((a, b) => a + b, 0) / (nums.length || 1);
+      return { missing, text: `min ${Math.min(...nums).toFixed(2)} · maks ${Math.max(...nums).toFixed(2)} · ort ${mean.toFixed(2)}` };
+    }
+    return { missing, text: `${new Set(values).size} farklı değer` };
+  };
+
+  const runExperiment = () => {
+    setError(''); setResult(null);
+    if (!data.length) { setError('Önce bir veri seti yükle.'); return; }
+    if (!target) { setError(' bir hedef sütun seç.'); return; }
+    const features = numericColumns.filter((c) => c !== target);
+    if (!features.length) { setError('Hedef dışında en az bir sayısal özellik sütunu gerekli.'); return; }
+    const usable = data.filter((r) => r[target] !== '' && features.every((f) => r[f] !== '' && !Number.isNaN(Number(r[f]))));
+    if (usable.length < 10) { setError('Deney için en az 10 eksiksiz satır gerekli.'); return; }
+    setRunning(true);
+    window.setTimeout(() => {
+      try {
+        // Deterministic shuffle (seeded) + 80/20 split
+        let seed = 42;
+        const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+        const shuffled = [...usable];
+        for (let i = shuffled.length - 1; i > 0; i -= 1) { const j = Math.floor(rand() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+        const split = Math.max(1, Math.floor(shuffled.length * 0.8));
+        const train = shuffled.slice(0, split); const test = shuffled.slice(split);
+        const stats = features.map((f) => { const vs = train.map((r) => Number(r[f])); const mean = vs.reduce((a, b) => a + b, 0) / vs.length; const sd = Math.sqrt(vs.reduce((a, b) => a + (b - mean) ** 2, 0) / vs.length) || 1; return { mean, sd }; });
+        const vec = (r) => features.map((f, i) => (Number(r[f]) - stats[i].mean) / stats[i].sd);
+        const isRegression = taskType === 'Regresyon';
+        const k = Math.min(5, train.length);
+        const knnPredict = (r) => {
+          const v = vec(r);
+          const neighbors = train.map((tr) => ({ d: Math.sqrt(vec(tr).reduce((s, x, i) => s + (x - v[i]) ** 2, 0)), y: tr[target] })).sort((a, b) => a.d - b.d).slice(0, k);
+          if (isRegression) return neighbors.reduce((s, n) => s + Number(n.y), 0) / neighbors.length;
+          const counts = {};
+          neighbors.forEach((n) => { counts[n.y] = (counts[n.y] || 0) + 1; });
+          return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+        };
+        const baselinePredict = () => {
+          if (isRegression) return train.reduce((s, r) => s + Number(r[target]), 0) / train.length;
+          const counts = {};
+          train.forEach((r) => { counts[r[target]] = (counts[r[target]] || 0) + 1; });
+          return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+        };
+        const evaluate = (predict) => {
+          const preds = test.map(predict); const actual = test.map((r) => r[target]);
+          if (isRegression) {
+            const errs = actual.map((y, i) => Number(y) - preds[i]);
+            const rmse = Math.sqrt(errs.reduce((s, e) => s + e * e, 0) / errs.length);
+            const mae = errs.reduce((s, e) => s + Math.abs(e), 0) / errs.length;
+            const mean = actual.reduce((s, y) => s + Number(y), 0) / actual.length;
+            const ssTot = actual.reduce((s, y) => s + (Number(y) - mean) ** 2, 0) || 1;
+            const r2 = 1 - errs.reduce((s, e) => s + e * e, 0) / ssTot;
+            return { primary: `RMSE ${rmse.toFixed(3)}`, detail: `MAE ${mae.toFixed(3)} · R² ${r2.toFixed(3)}` };
+          }
+          const correct = actual.filter((y, i) => String(y) === String(preds[i])).length;
+          return { primary: `Doğruluk ${(100 * correct / actual.length).toFixed(1)}%`, detail: `${correct}/${actual.length} test örneği doğru` };
+        };
+        const knn = evaluate(knnPredict); const base = evaluate(baselinePredict);
+        const summary = { taskType, target, features, train: train.length, test: test.length, knn, base, fileName: fileName || 'örnek veri' };
+        setResult(summary);
+        addResult({ type: 'training', model: `kNN (k=${k}) · ${taskType}`, prompt: `${summary.fileName} · hedef: ${target} · özellikler: ${features.join(', ')}`, content: `kNN: ${knn.primary} (${knn.detail})\nBaz model: ${base.primary} (${base.detail})\nEğitim: ${train.length} satır · Test: ${test.length} satır · Bölünme: %80/%20 (sabit tohum 42)`, fileName: summary.fileName });
+      } catch (err) { setError(err.message || 'Deney çalıştırılamadı.'); }
+      finally { setRunning(false); }
+    }, 30);
+  };
+
+  return <><PageHeading eyebrow="EĞİTİM VE DENEYLER" title="Eğitim alanı" description="CSV veri setini tarayıcında aç, istatistikleri gör ve basit bir kNN deneyi çalıştır. Veri tarayıcıdan çıkmaz." action={<button className="button button-primary" onClick={() => onQuick('Eğitim')}><Plus size={16} /> Eğitim tasarla</button>} />
+    <div className="training-layout"><section className="vision-input-panel"><div className="vision-panel-heading"><div><b>Veri seti</b><small>CSV içe aktarma (en fazla 5 MB / 5.000 satır)</small></div><span className="privacy-mini"><LockKeyhole size={12}/> Yerel</span></div>
+      <label className="image-drop"><input type="file" accept=".csv,text/csv" onChange={chooseFile} /><span className="drop-content"><span className="drop-icon"><Database size={22}/></span><b>{fileName || 'CSV dosyası seç'}</b><small>Başlık satırı içeren .csv</small><span className="button button-secondary small-button"><FolderOpen size={14}/> Bilgisayardan seç</span></span></label>
+      <button type="button" className="button button-secondary vision-submit" onClick={() => loadText(SAMPLE_CSV, 'ornek-sinav.csv')}><Sparkles size={15}/> Örnek veri setiyle dene (30 satır)</button>
+      {data.length > 0 && <><div className="summary-list training-summary"><div><span>Satır</span><b>{data.length}</b></div><div><span>Sütun</span><b>{columns.length}</b></div><div><span>Sayısal sütun</span><b>{numericColumns.length}</b></div></div>
+      <label className="vision-label" htmlFor="target-col">HEDEF SÜTUN (TAHMİN EDİLECEK)</label><select id="target-col" className="vision-model-select" value={target} onChange={(event) => { setTarget(event.target.value); setResult(null); }}>{columns.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+      {taskType && <div className="empty-hint"><BarChart3 size={16}/> Görev türü: <b>{taskType}</b> · {uniqueTargets.length} farklı hedef değer · Özellikler: {numericColumns.filter((c) => c !== target).join(', ') || 'yok'}</div>}
+      <button type="button" className="button button-primary vision-submit" onClick={runExperiment} disabled={running || !target}><Zap size={15}/>{running ? 'Deney çalışıyor…' : 'kNN deneyini çalıştır'}</button>
+      <div className="vision-local-note"><ShieldCheck size={14}/><span>Deney tamamen tarayıcıda çalışır: %80 eğitim / %20 test, standartlaştırılmış özelliklerle k=5 kNN ve baz model karşılaştırması. Sonuç Sonuçlar ekranına kaydedilir.</span></div></>}
+      {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
+    </section>
+    <section className="vision-result-panel"><div className="vision-panel-heading"><div><b>Veri önizleme ve sonuç</b><small>İstatistikler, ilk satırlar ve metrikler</small></div>{result && <span className="runtime-badge runtime-on"><i/>Tamamlandı</span>}</div>
+      {!data.length ? <div className="vision-result-empty"><div className="empty-illustration"><BarChart3 size={24}/></div><h2>Henüz veri seti yok</h2><p>Bir CSV seç veya örnek veri setiyle hemen dene. Eğitim ilerlemesi ve metrikler burada görünecek.</p></div> : <>
+      <div className="table-wrap"><table className="data-table"><thead><tr>{columns.map((c) => <th key={c}>{c}{c === target ? ' 🎯' : ''}</th>)}</tr></thead><tbody>{data.slice(0, 8).map((r, i) => <tr key={i}>{columns.map((c) => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
+      <div className="col-stats">{columns.map((c) => { const s = columnStats(c); return <div key={c} className="col-stat"><b>{c}</b><small>{s.text} · eksik {s.missing}</small></div>; })}</div>
+      {result && <div className="vision-answer training-result"><div className="answer-model"><span className="model-icon violet"><BarChart3 size={16}/></span><span><b>{result.taskType} · kNN (k=5)</b><small>{result.fileName} · hedef: {result.target}</small></span><span className="answer-copy"><CopyButton text={`kNN: ${result.knn.primary} (${result.knn.detail}) | Baz: ${result.base.primary} (${result.base.detail})`} /></span></div><div className="metric-grid"><div><span>kNN</span><b>{result.knn.primary}</b><small>{result.knn.detail}</small></div><div><span>Baz model</span><b>{result.base.primary}</b><small>{result.base.detail}</small></div><div><span>Bölünme</span><b>{result.train} / {result.test}</b><small>eğitim / test satırı</small></div></div><p className="result-note">Sonuç Sonuçlar ekranına kaydedildi. Bu basit bir tarayıcı deneyidir; derin öğrenme eğitimi için yerel motor modülü sonraki adımda eklenecek.</p></div>}
+      </>}
+    </section></div>
+    <div className="info-strip"><div><Gauge size={17}/><span><b>Kaynak farkındalığı</b><small>Deney tarayıcıda çalışır; büyük verilerde (5.000+ satır) yerel motor gerekir.</small></span></div><div><Clock3 size={17}/><span><b>Tekrarlanabilir deneyler</b><small>Sabit tohum (42) ve aynı bölünme ile sonuçlar tekrar üretilebilir; deney Sonuçlar'a kaydedilir.</small></span></div></div>
   </>;
 }
+
 function OutputsPage({ onNavigate }) {
   const [items, setItems] = useState(readResults);
   const [filter, setFilter] = useState('all');
@@ -510,8 +688,8 @@ function OutputsPage({ onNavigate }) {
   };
   return <><PageHeading eyebrow="ÇIKTILAR" title="Sonuçların" description="Tamamlanan sohbet ve görsel analiz sonuçları yalnızca bu tarayıcıda saklanır." action={items.length ? <span className="button-row"><button className="button button-secondary" onClick={exportJson}><FolderOpen size={15}/> JSON dışa aktar</button><button className="button button-secondary" onClick={clearAll}><Trash2 size={15}/> Tümünü temizle</button></span> : undefined} />
     {!items.length ? <><div className="empty-state-card output-empty"><div className="empty-illustration"><FolderOpen size={25}/></div><h2>Henüz kaydedilmiş sonuç yok</h2><p>Bir sohbet yanıtı veya görsel analiz tamamlandığında sonuçlar burada listelenecek.</p><span className="button-row"><button className="button button-primary" onClick={() => onNavigate('chat')}><MessageSquareText size={15}/> Sohbeti aç</button><button className="button button-secondary" onClick={() => onNavigate('vision')}><FileImage size={15}/> Görüntü analizi aç</button></span></div><div className="output-footnote"><LockKeyhole size={14}/> Çıktılar varsayılan olarak bilgisayarında (tarayıcı deposunda) saklanır; sunucuya gönderilmez.</div></> : <>
-    <div className="filter-tabs" role="group" aria-label="Sonuç türü">{[['all', 'Tümü'], ['chat', 'Sohbet'], ['vision', 'Görsel']].map(([id, label]) => <button key={id} className={filter === id ? 'selected' : ''} onClick={() => setFilter(id)}>{label}{id === 'all' && <span>{items.length}</span>}</button>)}</div>
-    <div className="results-list">{visible.map((item) => <article className="result-card" key={item.id}><div className="result-card-head"><span className={`task-icon ${item.type === 'chat' ? 'violet' : 'blue'}`}>{item.type === 'chat' ? <MessageSquareText size={17}/> : <FileImage size={17}/>}</span><div className="result-card-title"><b>{item.type === 'chat' ? 'Sohbet yanıtı' : 'Görsel analiz'}{item.fileName ? ` · ${item.fileName}` : ''}</b><small>{[item.model, formatDate(item.createdAt), item.tokens ? `${item.tokens} token` : '', item.durationNs ? `${(item.durationNs / 1e9).toFixed(1)} sn` : ''].filter(Boolean).join(' · ')}</small></div><span className="result-actions"><CopyButton text={item.content} /><button type="button" className="copy-button" onClick={() => setExpanded(expanded === item.id ? '' : item.id)} aria-expanded={expanded === item.id}>{expanded === item.id ? 'Gizle' : 'Aç'}</button><button type="button" className="copy-button danger" onClick={() => remove(item.id)} aria-label="Sonucu sil"><Trash2 size={13}/> Sil</button></span></div>{item.prompt && <p className="result-prompt"><b>İstek:</b> {item.prompt}</p>}<p className="result-content">{expanded === item.id ? item.content : item.content.length > 280 ? `${item.content.slice(0, 280)}…` : item.content}</p></article>)}</div>
+    <div className="filter-tabs" role="group" aria-label="Sonuç türü">{[['all', 'Tümü'], ['chat', 'Sohbet'], ['vision', 'Görsel'], ['training', 'Eğitim']].map(([id, label]) => <button key={id} className={filter === id ? 'selected' : ''} onClick={() => setFilter(id)}>{label}{id === 'all' && <span>{items.length}</span>}</button>)}</div>
+    <div className="results-list">{visible.map((item) => <article className="result-card" key={item.id}><div className="result-card-head"><span className={`task-icon ${item.type === 'chat' ? 'violet' : 'blue'}`}>{item.type === 'chat' ? <MessageSquareText size={17}/> : item.type === 'training' ? <BarChart3 size={17}/> : <FileImage size={17}/>}</span><div className="result-card-title"><b>{item.type === 'chat' ? 'Sohbet yanıtı' : item.type === 'training' ? 'Eğitim deneyi' : 'Görsel analiz'}{item.fileName ? ` · ${item.fileName}` : ''}</b><small>{[item.model, formatDate(item.createdAt), item.tokens ? `${item.tokens} token` : '', item.durationNs ? `${(item.durationNs / 1e9).toFixed(1)} sn` : ''].filter(Boolean).join(' · ')}</small></div><span className="result-actions"><CopyButton text={item.content} /><button type="button" className="copy-button" onClick={() => setExpanded(expanded === item.id ? '' : item.id)} aria-expanded={expanded === item.id}>{expanded === item.id ? 'Gizle' : 'Aç'}</button><button type="button" className="copy-button danger" onClick={() => remove(item.id)} aria-label="Sonucu sil"><Trash2 size={13}/> Sil</button></span></div>{item.prompt && <p className="result-prompt"><b>İstek:</b> {item.prompt}</p>}<p className="result-content">{expanded === item.id ? item.content : item.content.length > 280 ? `${item.content.slice(0, 280)}…` : item.content}</p></article>)}</div>
     {!visible.length && <div className="empty-state-card"><h2>Bu türde sonuç yok</h2><p>Farklı bir filtre seç veya yeni bir işlem çalıştır.</p></div>}
     </>}
   </>;

@@ -7,3 +7,17 @@
 .prompt-chips button{border:1px solid #303642;background:#171b24;color:#b9c0cd;border-radius:20px;padding:5px 8px;font-size:8px;cursor:pointer;text-align:left}
 .prompt-chips button:hover,.prompt-chips button.selected{border-color:#7965c5;color:#d3c8f6;background:#211e2e}
 .vision-meta{margin-top:10px;padding-top:9px;border-top:1px solid #2d323d;color:#87909d;font-size:8px}
+.training-layout{display:grid;grid-template-columns:minmax(280px,.88fr) minmax(0,1.12fr);gap:12px;align-items:start}
+.training-summary{margin-top:12px}
+.table-wrap{overflow:auto;border:1px solid #292e39;border-radius:8px}
+.data-table{border-collapse:collapse;width:100%;font-size:8px}
+.data-table th,.data-table td{padding:6px 8px;border-bottom:1px solid #232833;text-align:left;white-space:nowrap}
+.data-table th{color:#b9a8ff;background:#171a26}
+.col-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin-top:10px}
+.col-stat{background:#151922;border:1px solid #292e39;border-radius:7px;padding:8px}
+.col-stat b{display:block;font-size:9px}.col-stat small{font-size:8px;color:#868e9b}
+.metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.metric-grid>div{background:#151922;border:1px solid #2b303b;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.metric-grid span{font-size:7px;letter-spacing:.7px;color:#9aa1ad}.metric-grid b{font-size:12px}.metric-grid small{font-size:8px;color:#868e9b}
+.result-note{font-size:8px;color:#8a92a0;line-height:1.6}
+@media(max-width:800px){.training-layout{grid-template-columns:1fr}.metric-grid{grid-template-columns:1fr}}
