@@ -13,7 +13,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from typing import Any
 
-VERSION = "0.3.0"
+from training import train_model
+
+VERSION = "0.4.0"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DERINLIK_PORT", "8765"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -325,7 +327,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
 
     def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train"}:
             self._send_json(404, {"error": "Bu API yolu bulunamadı."})
             return
         if not self._origin_is_allowed(self.headers.get("Origin")):
@@ -346,10 +348,12 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 self._send_json(400, {"error": "JSON isteği bir nesne olmalı."})
                 return
-            if self.path == "/api/chat/stream":
+            if self.path == "/api/train":
+                result = train_model(payload)
+            elif self.path == "/api/chat/stream":
                 self._stream_chat(payload)
                 return
-            if self.path == "/api/chat":
+            elif self.path == "/api/chat":
                 result = run_chat(payload.get("model"), payload.get("message"), payload.get("history"))
             else:
                 result = run_vision(payload.get("model"), payload.get("prompt"), payload.get("image"), payload.get("mime_type"))

@@ -1,4 +1,4 @@
-import { Activity, AudioLines, BarChart3, Blocks, FileImage, Film, FolderOpen, LayoutDashboard, Library, MessageSquareText, Settings2, Video, WandSparkles } from 'lucide-react';
+import { Activity, AudioLines, BarChart3, Blocks, Database, FileImage, Film, FolderOpen, LayoutDashboard, Library, MessageSquareText, Settings2, Sparkles, Video, WandSparkles } from 'lucide-react';
 
 export const sections = [
   { id: 'home', label: 'Genel Bakış', icon: LayoutDashboard, group: 'ÇALIŞMA ALANI' },
@@ -29,4 +29,13 @@ export const taskTiles = [
   { title: 'Ses işle', detail: 'Yazıya çevir, sınıflandır', icon: AudioLines, category: 'Ses', tone: 'mint' },
   { title: 'Video akışı kur', detail: 'Canlı veya kayıtlı medya', icon: Video, category: 'Video', tone: 'orange' },
   { title: 'Kendi modelini eğit', detail: 'Veri setinden deney oluştur', icon: BarChart3, category: 'Eğitim', tone: 'pink' },
+];
+
+export const pluginCatalog = [
+  { id: 'dataset', label: 'Veri kaynağı', description: 'CSV veri seti içe aktarma ve istatistik', icon: Database, route: 'training' },
+  { id: 'chat-model', label: 'Metin modeli', description: 'Akışlı yerel sohbet (Ollama)', icon: MessageSquareText, route: 'chat' },
+  { id: 'vision-model', label: 'Görsel model', description: 'Görüntü analizi (yerel çok modlu model)', icon: FileImage, route: 'vision' },
+  { id: 'live-capture', label: 'Canlı kare', description: 'Webcam karesi yakalama ve analiz', icon: Video, route: 'live' },
+  { id: 'training-run', label: 'Eğitim deneyi', description: 'Tarayıcı kNN veya yerel motor MLP eğitimi', icon: Sparkles, route: 'training' },
+  { id: 'evaluation', label: 'Değerlendirme', description: 'Sonuç geçmişi, metrikler ve dışa aktarma', icon: BarChart3, route: 'outputs' },
 ];

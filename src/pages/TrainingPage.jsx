@@ -67,6 +67,10 @@ export function TrainingPage({ onQuick }) {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [running, setRunning] = useState(false);
+  const [mode, setMode] = useState('engine');
+  const [epochs, setEpochs] = useState(60);
+  const [hiddenUnits, setHiddenUnits] = useState(8);
+  const [learningRate, setLearningRate] = useState(0.05);
   const columns = data.length ? Object.keys(data[0]) : [];
   const numericColumns = columns.filter((col) => data.some((r) => r[col] !== '' && !Number.isNaN(Number(r[col]))) && data.filter((r) => r[col] !== '').every((r) => !Number.isNaN(Number(r[col]))));
   const targetNumeric = target && numericColumns.includes(target);
@@ -165,6 +169,23 @@ export function TrainingPage({ onQuick }) {
     }, 30);
   };
 
+
+  const runEngineExperiment = async () => {
+    setError(''); setResult(null);
+    if (!data.length) { setError('Önce bir veri seti yükle.'); return; }
+    if (!target) { setError('Bir hedef sütun seç.'); return; }
+    setRunning(true);
+    try {
+      const response = await fetch('/api/train', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: data, target, epochs: Number(epochs), hidden_units: Number(hiddenUnits), learning_rate: Number(learningRate) }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Eğitim tamamlanamadı. Yerel motor çalışıyor mu? (python engine/server.py)');
+      const summary = { taskType: payload.task_type, target: payload.target, features: payload.features, train: payload.train_rows, test: payload.test_rows, knn: payload.metrics, base: payload.baseline, fileName: fileName || 'örnek veri', modelName: `${payload.model} · yerel motor`, lossHistory: payload.loss_history };
+      setResult(summary);
+      addResult({ type: 'training', model: `${payload.model} · ${payload.task_type}`, prompt: `${summary.fileName} · hedef: ${payload.target} · ${payload.epochs} epoch`, content: `${payload.model}: ${payload.metrics.primary} (${payload.metrics.detail})\nBaz model: ${payload.baseline.primary} (${payload.baseline.detail})\nEğitim: ${payload.train_rows} · Test: ${payload.test_rows} · Son kayıp: ${payload.final_loss}`, fileName: summary.fileName });
+    } catch (err) { setError(err.message || 'Yerel motora ulaşılamadı.'); }
+    finally { setRunning(false); }
+  };
+
   return <><PageHeading eyebrow="EĞİTİM VE DENEYLER" title="Eğitim alanı" description="CSV veri setini tarayıcında aç, istatistikleri gör ve basit bir kNN deneyi çalıştır. Veri tarayıcıdan çıkmaz." action={<button className="button button-primary" onClick={() => onQuick('Eğitim')}><Plus size={16} /> Eğitim tasarla</button>} />
     <div className="training-layout"><section className="vision-input-panel"><div className="vision-panel-heading"><div><b>Veri seti</b><small>CSV içe aktarma (en fazla 5 MB / 5.000 satır)</small></div><span className="privacy-mini"><LockKeyhole size={12}/> Yerel</span></div>
       <label className="image-drop"><input type="file" accept=".csv,text/csv" onChange={chooseFile} /><span className="drop-content"><span className="drop-icon"><Database size={22}/></span><b>{fileName || 'CSV dosyası seç'}</b><small>Başlık satırı içeren .csv</small><span className="button button-secondary small-button"><FolderOpen size={14}/> Bilgisayardan seç</span></span></label>
@@ -172,7 +193,9 @@ export function TrainingPage({ onQuick }) {
       {data.length > 0 && <><div className="summary-list training-summary"><div><span>Satır</span><b>{data.length}</b></div><div><span>Sütun</span><b>{columns.length}</b></div><div><span>Sayısal sütun</span><b>{numericColumns.length}</b></div></div>
       <label className="vision-label" htmlFor="target-col">HEDEF SÜTUN (TAHMİN EDİLECEK)</label><select id="target-col" className="vision-model-select" value={target} onChange={(event) => { setTarget(event.target.value); setResult(null); }}>{columns.map((c) => <option key={c} value={c}>{c}</option>)}</select>
       {taskType && <div className="empty-hint"><BarChart3 size={16}/> Görev türü: <b>{taskType}</b> · {uniqueTargets.length} farklı hedef değer · Özellikler: {numericColumns.filter((c) => c !== target).join(', ') || 'yok'}</div>}
-      <button type="button" className="button button-primary vision-submit" onClick={runExperiment} disabled={running || !target}><Zap size={15}/>{running ? 'Deney çalışıyor…' : 'kNN deneyini çalıştır'}</button>
+      <label className="vision-label">ÇALIŞTIRMA MODU</label><div className="filter-tabs" role="group" aria-label="Çalıştırma modu"><button type="button" className={mode === 'engine' ? 'selected' : ''} onClick={() => setMode('engine')}>Yerel motor (MLP)</button><button type="button" className={mode === 'browser' ? 'selected' : ''} onClick={() => setMode('browser')}>Tarayıcı (kNN)</button></div>
+      {mode === 'engine' && <div className="hyper-grid"><label><span>EPOCH</span><input type="number" min="1" max="300" value={epochs} onChange={(e) => setEpochs(e.target.value)} /></label><label><span>GİZLİ BİRİM</span><input type="number" min="1" max="64" value={hiddenUnits} onChange={(e) => setHiddenUnits(e.target.value)} /></label><label><span>ÖĞRENME ORANI</span><input type="number" min="0.001" max="1" step="0.01" value={learningRate} onChange={(e) => setLearningRate(e.target.value)} /></label></div>}
+      <button type="button" className="button button-primary vision-submit" onClick={mode === 'engine' ? runEngineExperiment : runExperiment} disabled={running || !target}><Zap size={15}/>{running ? 'Deney çalışıyor…' : mode === 'engine' ? 'Yerel motorda eğit' : 'kNN deneyini çalıştır'}</button>
       <div className="vision-local-note"><ShieldCheck size={14}/><span>Deney tamamen tarayıcıda çalışır: %80 eğitim / %20 test, standartlaştırılmış özelliklerle k=5 kNN ve baz model karşılaştırması. Sonuç Sonuçlar ekranına kaydedilir.</span></div></>}
       {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
     </section>
@@ -180,7 +203,7 @@ export function TrainingPage({ onQuick }) {
       {!data.length ? <div className="vision-result-empty"><div className="empty-illustration"><BarChart3 size={24}/></div><h2>Henüz veri seti yok</h2><p>Bir CSV seç veya örnek veri setiyle hemen dene. Eğitim ilerlemesi ve metrikler burada görünecek.</p></div> : <>
       <div className="table-wrap"><table className="data-table"><thead><tr>{columns.map((c) => <th key={c}>{c}{c === target ? ' 🎯' : ''}</th>)}</tr></thead><tbody>{data.slice(0, 8).map((r, i) => <tr key={i}>{columns.map((c) => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
       <div className="col-stats">{columns.map((c) => { const s = columnStats(c); return <div key={c} className="col-stat"><b>{c}</b><small>{s.text} · eksik {s.missing}</small></div>; })}</div>
-      {result && <div className="vision-answer training-result"><div className="answer-model"><span className="model-icon violet"><BarChart3 size={16}/></span><span><b>{result.taskType} · kNN (k=5)</b><small>{result.fileName} · hedef: {result.target}</small></span><span className="answer-copy"><CopyButton text={`kNN: ${result.knn.primary} (${result.knn.detail}) | Baz: ${result.base.primary} (${result.base.detail})`} /></span></div><div className="metric-grid"><div><span>kNN</span><b>{result.knn.primary}</b><small>{result.knn.detail}</small></div><div><span>Baz model</span><b>{result.base.primary}</b><small>{result.base.detail}</small></div><div><span>Bölünme</span><b>{result.train} / {result.test}</b><small>eğitim / test satırı</small></div></div><p className="result-note">Sonuç Sonuçlar ekranına kaydedildi. Bu basit bir tarayıcı deneyidir; derin öğrenme eğitimi için yerel motor modülü sonraki adımda eklenecek.</p></div>}
+      {result && <div className="vision-answer training-result"><div className="answer-model"><span className="model-icon violet"><BarChart3 size={16}/></span><span><b>{result.taskType} · {result.modelName || 'kNN (k=5)'}</b><small>{result.fileName} · hedef: {result.target}</small></span><span className="answer-copy"><CopyButton text={`kNN: ${result.knn.primary} (${result.knn.detail}) | Baz: ${result.base.primary} (${result.base.detail})`} /></span></div><div className="metric-grid"><div><span>kNN</span><b>{result.knn.primary}</b><small>{result.knn.detail}</small></div><div><span>Baz model</span><b>{result.base.primary}</b><small>{result.base.detail}</small></div><div><span>Bölünme</span><b>{result.train} / {result.test}</b><small>eğitim / test satırı</small></div></div>{result.lossHistory?.length > 1 && <div className="loss-chart"><span>EĞİTİM KAYBI (EPOCH)</span><svg viewBox="0 0 300 70" role="img" aria-label="Eğitim kaybı eğrisi" preserveAspectRatio="none"><polyline fill="none" stroke="#a995ff" strokeWidth="2" points={result.lossHistory.map((v, i) => `${(i / (result.lossHistory.length - 1)) * 300},${66 - ((v - Math.min(...result.lossHistory)) / ((Math.max(...result.lossHistory) - Math.min(...result.lossHistory)) || 1)) * 60}`).join(' ')} /></svg><small>İlk: {result.lossHistory[0]} · Son: {result.lossHistory[result.lossHistory.length - 1]}</small></div>}<p className="result-note">Sonuç Sonuçlar ekranına kaydedildi. Bu basit bir tarayıcı deneyidir; derin öğrenme eğitimi için yerel motor modülü sonraki adımda eklenecek.</p></div>}
       </>}
     </section></div>
     <div className="info-strip"><div><Gauge size={17}/><span><b>Kaynak farkındalığı</b><small>Deney tarayıcıda çalışır; büyük verilerde (5.000+ satır) yerel motor gerekir.</small></span></div><div><Clock3 size={17}/><span><b>Tekrarlanabilir deneyler</b><small>Sabit tohum (42) ve aynı bölünme ile sonuçlar tekrar üretilebilir; deney Sonuçlar'a kaydedilir.</small></span></div></div>

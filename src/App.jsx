@@ -122,7 +122,7 @@ function App() {
           {page === 'library' && <LibraryPage query={query} setQuery={setQuery} category={category} setCategory={setCategory} models={filteredModels} installedModels={engine?.ollama?.models ?? []} onNavigate={setPage} onToast={toast} />}
           {page === 'quick' && <QuickPage task={quickTask} setTask={setQuickTask} step={quickStep} setStep={setQuickStep} onToast={toast} engine={engine} onNavigate={setPage} />}
           {page === 'chat' && <ChatPage engine={engine} onToast={toast} />}
-          {page === 'studio' && <StudioPage onToast={toast} />}
+          {page === 'studio' && <StudioPage onToast={toast} onNavigate={setPage} />}
           {page === 'vision' && <VisionPage engine={engine} />}
           {page === 'live' && <LivePage onToast={toast} />}
           {page === 'training' && <TrainingPage onQuick={openQuick} />}

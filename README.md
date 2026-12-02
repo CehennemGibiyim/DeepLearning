@@ -58,13 +58,13 @@ npm run build
 2. Yerel çalışma motoru, API sağlık kontrolü ve Ollama model keşfi. **Tamamlandı.**
 3. Ollama üzerinden gerçek yerel metin çıkarımı için sohbet arayüzü. **Akışlı yanıt, çok turlu bağlam, durdurma ve tarayıcıda geçmiş saklama tamamlandı; bu çalışma ortamında Ollama/model yüklü değilse gerçek çıkarım kullanıcı bilgisayarında çalıştırılır.**
 4. Ollama görsel modeline yerel görsel gönderme ve analiz sonucu alma. **Arayüz/API hazır; gerçek çalışma için `qwen2.5vl:3b` gibi uyumlu bir model kurulu olmalı.**
-5. Veri seti içe aktarma, eğitim deneyi, ilerleme ve sonuç saklama. **Tarayıcı tabanlı ilk sürüm tamamlandı (CSV + kNN deneyi + Sonuçlar kaydı); gerçek derin öğrenme eğitimi yerel motora sonraki adımda eklenecek.**
-6. Canlı medya iş akışları, model kayıt defteri ve eklenti sistemi. **Canlı kamera karesi analizi ve model kayıt defteri (lisans/kaynak/donanım) tamamlandı; eklenti sistemi sırada.**
+5. Veri seti içe aktarma, eğitim deneyi, ilerleme ve sonuç saklama. **Tamamlandı: tarayıcı kNN deneyi + yerel motorda saf Python MLP eğitimi (`POST /api/train`, kayıp eğrisi, epoch/gizli birim/öğrenme oranı ayarları).**
+6. Canlı medya iş akışları, model kayıt defteri ve eklenti sistemi. **Tamamlandı: canlı kamera karesi analizi, model kayıt defteri (lisans/kaynak/donanım) ve AI Stüdyosu eklenti sistemi (aç/kapat, akış oluşturma, tarayıcıda saklama).**
 
 ## Proje yapısı
 
 ```text
-engine/          Python yerel motoru (yalnızca standart kütüphane) ve testleri
+engine/          Python yerel motoru (yalnızca standart kütüphane; server.py + training.py MLP) ve testleri
 src/App.jsx      Uygulama kabuğu: gezinme, motor durumu, kısayollar
 src/pages/       Ekranlar (Home, Library, Quick, Chat, Vision, Studio, Live, Training, Outputs, Settings)
 src/components/  Paylaşılan bileşenler (kopyala butonu, sayfa başlığı)

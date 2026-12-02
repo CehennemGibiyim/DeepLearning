@@ -1,8 +1,60 @@
-import { BarChart3, Blocks, Database, FileImage, Layers3, Plus, Sparkles, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, BarChart3, Blocks, Database, FileImage, MessageSquareText, Plus, Sparkles, Trash2, Video, Zap } from 'lucide-react';
 import { PageHeading } from '../components/ui.jsx';
+import { pluginCatalog } from '../data.jsx';
 
-export function StudioPage({ onToast }) {
-  return <><PageHeading eyebrow="GELİŞMİŞ ÇALIŞMA ALANI" title="AI Stüdyosu" description="Veri, model ve değerlendirme adımlarını bir iş akışına dönüştür." action={<button className="button button-primary" onClick={() => onToast('İş akışı kaydetme, yerel motor bağlantısından sonra eklenecek.')}><Plus size={16} /> Yeni akış</button>} />
-    <div className="studio-layout"><aside className="node-palette"><div className="panel-label">BİLEŞENLER</div><p>Akışa eklemek için bir blok seç</p>{[{ icon: Database, label: 'Veri kaynağı' }, { icon: Layers3, label: 'Ön işleme' }, { icon: Sparkles, label: 'Model' }, { icon: BarChart3, label: 'Değerlendirme' }, { icon: FileImage, label: 'Çıktı' }].map(({ icon: Icon, label }) => <button key={label} onClick={() => onToast(`${label} bloğu; iş akışı editörü tamamlandığında eklenebilir.`)}><Icon size={16} />{label}<Plus size={14} /></button>)}</aside><div className="canvas"><div className="canvas-toolbar"><span><span className="tiny-dot" /> Taslak akış</span><button onClick={() => onToast('Akış çalıştırmak için önce yerel motoru bağlamalısın.')}><Zap size={14} /> Çalıştır</button></div><div className="canvas-grid"><div className="flow-node"><span className="node-icon teal"><Database size={16} /></span><div><b>Veri kaynağı</b><small>Veri seti seçilmedi</small></div><span className="node-port" /></div><div className="flow-wire" /><div className="flow-node"><span className="node-icon violet"><Sparkles size={16} /></span><div><b>Model</b><small>Bir model seç</small></div><span className="node-port" /></div><div className="flow-wire" /><div className="flow-node"><span className="node-icon amber"><BarChart3 size={16} /></span><div><b>Değerlendirme</b><small>Metrik belirlenmedi</small></div></div><button className="canvas-add" onClick={() => onToast('Yeni blok ekleme yakında kullanılabilir.')}><Plus size={17} /></button></div><div className="canvas-empty"><Blocks size={18} /> Burası deney akışının görsel taslağıdır. Henüz çalıştırılabilir değildir.</div></div></div>
+const WORKFLOW_KEY = 'derinlik-workflow-v1';
+const PLUGINS_KEY = 'derinlik-plugins-v1';
+
+function loadWorkflow() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WORKFLOW_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((id) => pluginCatalog.some((p) => p.id === id)) : [];
+  } catch { return []; }
+}
+function loadDisabled() {
+  try { const raw = JSON.parse(localStorage.getItem(PLUGINS_KEY) || '[]'); return Array.isArray(raw) ? raw : []; } catch { return []; }
+}
+
+export function StudioPage({ onToast, onNavigate }) {
+  const [flow, setFlow] = useState(loadWorkflow);
+  const [disabled, setDisabled] = useState(loadDisabled);
+
+  useEffect(() => { try { localStorage.setItem(WORKFLOW_KEY, JSON.stringify(flow)); } catch { /* yoksay */ } }, [flow]);
+  useEffect(() => { try { localStorage.setItem(PLUGINS_KEY, JSON.stringify(disabled)); } catch { /* yoksay */ } }, [disabled]);
+
+  const enabledPlugins = pluginCatalog.filter((p) => !disabled.includes(p.id));
+  const togglePlugin = (id) => {
+    setDisabled((items) => items.includes(id) ? items.filter((x) => x !== id) : [...items, id]);
+    setFlow((items) => items.filter((x) => x !== id));
+  };
+  const addBlock = (id) => setFlow((items) => [...items, id]);
+  const move = (index, dir) => setFlow((items) => {
+    const next = [...items];
+    const target = index + dir;
+    if (target < 0 || target >= next.length) return items;
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
+  });
+  const runFlow = () => {
+    const first = flow.map((id) => pluginCatalog.find((p) => p.id === id)).find((p) => p?.route);
+    if (first) onNavigate(first.route);
+    else onToast('Akışta açılabilir bir araç bloğu yok. Önce bir blok ekle.');
+  };
+
+  return <><PageHeading eyebrow="GELİŞMİŞ ÇALIŞMA ALANI" title="AI Stüdyosu" description="Eklenti bloklarından bir iş akışı kur; bloklar gerçek araçları açar. Akışın ve eklenti seçimlerin bu tarayıcıda saklanır." action={<button className="button button-primary" onClick={runFlow}><Zap size={16} /> Akışı çalıştır</button>} />
+    <div className="studio-layout"><aside className="node-palette"><div className="panel-label">EKLENTİ BLOKLARI</div><p>Aktif eklentilerden akışa blok ekle</p>
+      {enabledPlugins.map((plugin) => { const Icon = plugin.icon; return <button key={plugin.id} onClick={() => addBlock(plugin.id)}><Icon size={16} />{plugin.label}<Plus size={14} /></button>; })}
+      <div className="panel-label plugin-heading">EKLENTİLER</div>
+      <div className="plugin-list">{pluginCatalog.map((plugin) => <div className="plugin-row" key={plugin.id}><div><b>{plugin.label}</b><small>{plugin.description}</small></div><button type="button" className={`plugin-toggle ${disabled.includes(plugin.id) ? '' : 'on'}`} role="switch" aria-checked={!disabled.includes(plugin.id)} aria-label={`${plugin.label} eklentisi`} onClick={() => togglePlugin(plugin.id)}><i /></button></div>)}</div>
+    </aside>
+    <div className="canvas"><div className="canvas-toolbar"><span><span className="tiny-dot" /> {flow.length ? `${flow.length} blokluk akış` : 'Taslak akış'}</span><button onClick={runFlow}><Zap size={14} /> Çalıştır</button></div>
+      {flow.length ? <div className="flow-list">{flow.map((id, index) => { const plugin = pluginCatalog.find((p) => p.id === id); if (!plugin) return null; const Icon = plugin.icon; return <div className="flow-block" key={`${id}-${index}`}><span className="pipeline-number">{String(index + 1).padStart(2, '0')}</span><span className={`pipeline-icon ${index % 2 ? 'violet' : ''}`}><Icon size={15} /></span><div className="flow-block-copy"><b>{plugin.label}</b><small>{plugin.description}</small></div><span className="flow-block-actions">{plugin.route && <button type="button" className="copy-button" onClick={() => onNavigate(plugin.route)}>Aracı aç</button>}<button type="button" className="copy-button" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Yukarı taşı"><ArrowUp size={13} /></button><button type="button" className="copy-button" onClick={() => move(index, 1)} disabled={index === flow.length - 1} aria-label="Aşağı taşı"><ArrowDown size={13} /></button><button type="button" className="copy-button danger" onClick={() => setFlow((items) => items.filter((_, i) => i !== index))} aria-label="Bloğu kaldır"><Trash2 size={13} /></button></span></div>; })}</div>
+      : <div className="canvas-grid"><div className="flow-node"><span className="node-icon teal"><Database size={16} /></span><div><b>Veri kaynağı</b><small>Henüz blok eklenmedi</small></div><span className="node-port" /></div><div className="flow-wire" /><div className="flow-node"><span className="node-icon violet"><Sparkles size={16} /></span><div><b>Model</b><small>Soldan bir eklenti bloğu ekle</small></div><span className="node-port" /></div><div className="flow-wire" /><div className="flow-node"><span className="node-icon amber"><BarChart3 size={16} /></span><div><b>Değerlendirme</b><small>Sonuçlar ekranına bağlanır</small></div></div></div>}
+      <div className="canvas-empty"><Blocks size={18} /> Bloklardaki <b>Aracı aç</b> ile ilgili ekrana gidersin; tamamlanan işler Sonuçlar&apos;a kaydedilir. Bir eklentiyi kapatırsan paletten ve akıştan kaldırılır.</div>
+    </div></div>
   </>;
 }
+
+// Referenced only for icon set completeness in some catalogs
+export const studioIcons = { MessageSquareText, FileImage, Video };

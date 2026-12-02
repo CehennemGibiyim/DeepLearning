@@ -21,3 +21,10 @@
 .metric-grid span{font-size:7px;letter-spacing:.7px;color:#9aa1ad}.metric-grid b{font-size:12px}.metric-grid small{font-size:8px;color:#868e9b}
 .result-note{font-size:8px;color:#8a92a0;line-height:1.6}
 @media(max-width:800px){.training-layout{grid-template-columns:1fr}.metric-grid{grid-template-columns:1fr}}
+.hyper-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
+.hyper-grid label{display:grid;gap:4px}.hyper-grid span{font-size:7px;letter-spacing:.7px;color:#9aa1ad;font-weight:700}
+.hyper-grid input{height:31px;background:#171b24;color:#d8dbe3;border:1px solid #303642;border-radius:6px;padding:0 7px;font-size:10px}
+.loss-chart{margin-top:12px;background:#151922;border:1px solid #2b303b;border-radius:8px;padding:10px}
+.loss-chart span{font-size:7px;letter-spacing:.7px;color:#9aa1ad;font-weight:700}
+.loss-chart svg{width:100%;height:70px;display:block;margin-top:6px}
+.loss-chart small{font-size:8px;color:#868e9b}

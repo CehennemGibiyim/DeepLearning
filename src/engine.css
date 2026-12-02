@@ -40,3 +40,18 @@ textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px
 .model-registry small{font-size:7px;color:#79818f;line-height:1.5}
 .registry-install{display:flex!important;align-items:center;gap:7px;flex-wrap:wrap}
 .registry-install code{font-family:ui-monospace,Menlo,monospace;color:#b8a5ff;background:#211e2e;border:1px solid #3b3450;padding:5px 7px;border-radius:5px;font-size:8px}
+.plugin-heading{margin-top:16px}
+.plugin-list{display:grid;gap:7px}
+.plugin-row{display:flex;align-items:center;gap:8px;background:#151922;border:1px solid #292e39;border-radius:8px;padding:8px}
+.plugin-row>div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.plugin-row b{font-size:9px}.plugin-row small{font-size:7px;color:#868e9b;line-height:1.4}
+.plugin-toggle{width:32px;height:18px;border-radius:20px;border:1px solid #39404d;background:#222836;position:relative;flex:0 0 auto;cursor:pointer}
+.plugin-toggle i{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#8b93a2;transition:.15s}
+.plugin-toggle.on{background:#2e5b49;border-color:#3f7d63}
+.plugin-toggle.on i{left:16px;background:#6fe3ae}
+.flow-list{display:grid;gap:8px;padding:14px}
+.flow-block{display:flex;align-items:center;gap:10px;background:#12161e;border:1px solid #2a2f3a;border-radius:9px;padding:10px}
+.flow-block-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.flow-block-copy b{font-size:10px}.flow-block-copy small{font-size:8px;color:#868e9b}
+.flow-block-actions{display:flex;gap:5px;flex-wrap:wrap}
+.flow-block-actions .copy-button:disabled{opacity:.35}
