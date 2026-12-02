@@ -6,6 +6,7 @@ import { LibraryPage } from './pages/LibraryPage.jsx';
 import { QuickPage } from './pages/QuickPage.jsx';
 import { ChatPage } from './pages/ChatPage.jsx';
 import { VisionPage } from './pages/VisionPage.jsx';
+import { AudioPage } from './pages/AudioPage.jsx';
 import { StudioPage } from './pages/StudioPage.jsx';
 import { LivePage } from './pages/LivePage.jsx';
 import { TrainingPage } from './pages/TrainingPage.jsx';
@@ -124,6 +125,7 @@ function App() {
           {page === 'chat' && <ChatPage engine={engine} onToast={toast} />}
           {page === 'studio' && <StudioPage onToast={toast} onNavigate={setPage} />}
           {page === 'vision' && <VisionPage engine={engine} />}
+          {page === 'audio' && <AudioPage engine={engine} />}
           {page === 'live' && <LivePage onToast={toast} />}
           {page === 'training' && <TrainingPage onQuick={openQuick} />}
           {page === 'outputs' && <OutputsPage onNavigate={setPage} />}

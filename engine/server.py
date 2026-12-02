@@ -14,8 +14,9 @@ from urllib.parse import urlsplit
 from typing import Any
 
 from training import train_model
+from transcribe import transcribe, whisper_info
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DERINLIK_PORT", "8765"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -93,6 +94,7 @@ def health() -> dict[str, Any]:
             "base_url": OLLAMA_BASE_URL,
             "models": models,
         },
+        "whisper": whisper_info(),
     }
 
 
@@ -327,7 +329,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
 
     def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe"}:
             self._send_json(404, {"error": "Bu API yolu bulunamadı."})
             return
         if not self._origin_is_allowed(self.headers.get("Origin")):
@@ -348,7 +350,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 self._send_json(400, {"error": "JSON isteği bir nesne olmalı."})
                 return
-            if self.path == "/api/train":
+            if self.path == "/api/transcribe":
+                result = transcribe(payload)
+            elif self.path == "/api/train":
                 result = train_model(payload)
             elif self.path == "/api/chat/stream":
                 self._stream_chat(payload)

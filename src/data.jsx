@@ -7,6 +7,7 @@ export const sections = [
   { id: 'chat', label: 'Yerel Sohbet', icon: MessageSquareText },
   { id: 'studio', label: 'AI Stüdyosu', icon: Blocks },
   { id: 'vision', label: 'Görüntü Analizi', icon: FileImage, group: 'ÜRETİM' },
+  { id: 'audio', label: 'Ses İşleme', icon: AudioLines },
   { id: 'live', label: 'Canlı Medya', icon: Video },
   { id: 'training', label: 'Eğitimler', icon: BarChart3 },
   { id: 'outputs', label: 'Sonuçlar', icon: FolderOpen },
@@ -36,6 +37,7 @@ export const pluginCatalog = [
   { id: 'chat-model', label: 'Metin modeli', description: 'Akışlı yerel sohbet (Ollama)', icon: MessageSquareText, route: 'chat' },
   { id: 'vision-model', label: 'Görsel model', description: 'Görüntü analizi (yerel çok modlu model)', icon: FileImage, route: 'vision' },
   { id: 'live-capture', label: 'Canlı kare', description: 'Webcam karesi yakalama ve analiz', icon: Video, route: 'live' },
+  { id: 'audio-transcribe', label: 'Ses → Metin', description: 'Whisper ile yerel deşifre', icon: AudioLines, route: 'audio' },
   { id: 'training-run', label: 'Eğitim deneyi', description: 'Tarayıcı kNN veya yerel motor MLP eğitimi', icon: Sparkles, route: 'training' },
   { id: 'evaluation', label: 'Değerlendirme', description: 'Sonuç geçmişi, metrikler ve dışa aktarma', icon: BarChart3, route: 'outputs' },
 ];

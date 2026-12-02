@@ -10,6 +10,7 @@ Arayüzde Genel Bakış, Model Kütüphanesi, Hızlı İşlem sihirbazı, AI St�
 - **Yerel Sohbet:** Akışlı (streaming) yanıt, çok turlu bağlam, durdurma, yeni sohbet; geçmiş tarayıcıda saklanır.
 - **Görüntü Analizi:** Dosya seçimi, sürükle-bırak ve Ctrl+V yapıştırma; hazır sorular; token/süre bilgisi.
 - **Canlı Medya:** İzinli webcam önizlemesi, tek kare yakalama ve yerel görsel modelle analiz (kare diske yazılmaz).
+- **Ses İşleme:** Whisper CLI kuruluysa dosya/mikrofon kaydından yerel deşifre (`/api/transcribe`); kurulu değilse motor kapasiteyi sağlık yanıtında açıkça bildirir, sahte metin üretmez.
 - **Eğitimler:** CSV içe aktarma (5 MB / 5.000 satır), veri istatistikleri ve tarayıcıda kNN (k=5) vs baz model deneyi; tekrarlanabilir bölünme (tohum 42).
 - **Sonuçlar:** Sohbet, görsel ve eğitim sonuçları tarayıcıda saklanır; filtreleme, kopyalama, silme ve JSON dışa aktarma.
 - **Kısayollar:** ⌘K/Ctrl+K arama, Esc kapatma; CI her push/PR'da motor testleri ve web derlemesini çalıştırır.

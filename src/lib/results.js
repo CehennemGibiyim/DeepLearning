@@ -2,7 +2,7 @@ export const RESULTS_KEY = 'derinlik-results-v1';
 export function readResults() {
   try {
     const raw = JSON.parse(localStorage.getItem(RESULTS_KEY) || '[]');
-    return Array.isArray(raw) ? raw.filter((r) => r && ['chat', 'vision', 'training'].includes(r.type) && typeof r.content === 'string') : [];
+    return Array.isArray(raw) ? raw.filter((r) => r && ['chat', 'vision', 'training', 'audio'].includes(r.type) && typeof r.content === 'string') : [];
   } catch { return []; }
 }
 export function addResult(entry) {
