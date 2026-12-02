@@ -1,0 +1,115 @@
+import { useState, useEffect } from 'react';
+import { Activity, ArrowRight, CircleHelp, FileImage, FolderOpen, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
+import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { addResult } from '../lib/results.js';
+
+export function VisionPage({ engine }) {
+  const [installedModels, setInstalledModels] = useState([]);
+  const [selectedModel, setSelectedModel] = useState('');
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState('');
+  const [imageData, setImageData] = useState('');
+  const [prompt, setPrompt] = useState('Bu görüntüde neler var? Önemli ayrıntıları açıkla.');
+  const [answer, setAnswer] = useState('');
+  const [meta, setMeta] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [loadingModels, setLoadingModels] = useState(false);
+
+  const refreshModels = async () => {
+    setLoadingModels(true);
+    try {
+      const response = await fetch('/api/models');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Model listesi alınamadı.');
+      const allModels = data.models ?? [];
+      setInstalledModels(allModels);
+      const visionModels = allModels.filter((model) => /vision|llava|qwen.*vl|gemma3|minicpm.?v|moondream/i.test(`${model.name} ${model.family ?? ''}`));
+      setSelectedModel((current) => visionModels.some((model) => model.name === current) ? current : visionModels[0]?.name ?? '');
+    } catch (requestError) {
+      setError(requestError.message || 'Yerel model listesine ulaşılamadı.');
+    } finally {
+      setLoadingModels(false);
+    }
+  };
+
+  useEffect(() => { refreshModels(); }, []);
+
+  const handleFile = (selected) => {
+    if (!selected) return;
+    setAnswer(''); setMeta(null); setError('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) {
+      setFile(null); setPreview(''); setImageData('');
+      setError('JPEG, PNG veya WebP türünde bir görsel seç.');
+      return;
+    }
+    if (selected.size > 10 * 1024 * 1024) {
+      setFile(null); setPreview(''); setImageData('');
+      setError('Görsel boyutu 10 MB sınırını aşıyor.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result ?? '');
+      setFile(selected);
+      setPreview(dataUrl);
+      setImageData(dataUrl.split(',')[1] ?? '');
+    };
+    reader.onerror = () => setError('Görsel okunamadı. Başka bir dosya dene.');
+    reader.readAsDataURL(selected);
+  };
+
+  const chooseFile = (event) => { handleFile(event.target.files?.[0]); event.target.value = ''; };
+  const onDrop = (event) => { event.preventDefault(); setDragging(false); handleFile(event.dataTransfer.files?.[0]); };
+  const onPaste = (event) => {
+    const item = [...(event.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'));
+    if (item) { event.preventDefault(); handleFile(item.getAsFile()); }
+  };
+
+  const analyze = async (event) => {
+    event.preventDefault();
+    setError(''); setAnswer(''); setMeta(null);
+    if (!imageData || !file) { setError('Önce analiz etmek istediğin görseli seç.'); return; }
+    if (!selectedModel) { setError('Kurulu bir görsel modeli bulunamadı. Kurulum komutunu çalıştırıp listeyi yenile.'); return; }
+    if (!prompt.trim()) { setError('Görsel hakkında bir soru yaz.'); return; }
+    setBusy(true);
+    try {
+      const response = await fetch('/api/vision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: selectedModel, prompt: prompt.trim(), image: imageData, mime_type: file.type }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Görsel analizi tamamlanamadı.');
+      setAnswer(data.content); setMeta({ model: data.model, tokens: data.completion_tokens, promptTokens: data.prompt_tokens, durationNs: data.total_duration_ns });
+      addResult({ type: 'vision', prompt: prompt.trim(), content: data.content, model: data.model, tokens: data.completion_tokens, durationNs: data.total_duration_ns, fileName: file.name });
+    } catch (requestError) {
+      setError(requestError.message || 'Yerel görsel model yanıt vermedi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const visionModels = installedModels.filter((model) => /vision|llava|qwen.*vl|gemma3|minicpm.?v|moondream/i.test(`${model.name} ${model.family ?? ''}`));
+  return <><PageHeading eyebrow="YEREL GÖRÜNTÜ İŞLEME" title="Görüntü analizi" description="Bir görsel seç, yerel çok modlu modeline soru sor. Dosya internete yüklenmez." action={<span className={`runtime-badge ${visionModels.length ? 'runtime-on' : ''}`}><i />{visionModels.length ? `${visionModels.length} görsel model` : 'Görsel model bekleniyor'}</span>} />
+    <div className="vision-layout" onPaste={onPaste}><form className="vision-input-panel" onSubmit={analyze}><div className="vision-panel-heading"><div><b>Girdi</b><small>Görsel ve talimat</small></div><span className="privacy-mini"><LockKeyhole size={12}/> Yerel</span></div>
+      <label className={`image-drop ${preview ? 'has-image' : ''} ${dragging ? 'dragging' : ''}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} />
+        {preview ? <><img src={preview} alt="Analiz için seçilen görsel"/><span className="image-overlay"><FileImage size={14}/> Görseli değiştir</span></> : <span className="drop-content"><span className="drop-icon"><FileImage size={22}/></span><b>{dragging ? 'Görseli buraya bırak' : 'Görsel seç, sürükle-bırak veya yapıştır (Ctrl+V)'}</b><small>JPEG · PNG · WebP · en fazla 10 MB</small><span className="button button-secondary small-button"><FolderOpen size={14}/> Bilgisayardan seç</span></span>}
+      </label>
+      {file && <div className="selected-file"><FileImage size={14}/><span>{file.name}</span><small>{(file.size / (1024 * 1024)).toFixed(2)} MB</small></div>}
+      <label className="vision-label" htmlFor="vision-prompt">NE ÖĞRENMEK İSTİYORSUN?</label><textarea id="vision-prompt" className="vision-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={4} maxLength={4000} placeholder="Örneğin: Görseldeki nesneleri say ve renklerini belirt." /><div className="prompt-chips" role="group" aria-label="Hazır sorular">{['Bu görüntüde neler var? Önemli ayrıntıları açıkla.', 'Görseldeki nesneleri say ve renklerini belirt.', 'Görseldeki yazıları aynen aktar.', 'Bu görseli erişilebilirlik için kısa ve net betimle.', 'Görselde dikkat çeken bir sorun veya anormallik var mı?'].map((sample) => <button type="button" key={sample} className={prompt === sample ? 'selected' : ''} onClick={() => setPrompt(sample)}>{sample}</button>)}</div>
+      <div className="vision-model-row"><label htmlFor="vision-model">YEREL MODEL</label><button type="button" className="refresh-models" onClick={refreshModels} disabled={loadingModels}><Activity size={13}/>{loadingModels ? 'Yenileniyor' : 'Yenile'}</button></div>
+      <select id="vision-model" className="vision-model-select" value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!visionModels.length}><option value="">Görsel model seç</option>{visionModels.map((model) => <option key={model.name} value={model.name}>{model.name}{model.parameter_size ? ` · ${model.parameter_size}` : ''}</option>)}</select>
+      <button className="button button-primary vision-submit" disabled={busy || !file || !selectedModel}><Sparkles size={15}/>{busy ? 'Görsel inceleniyor…' : 'Yerel analiz başlat'}<ArrowRight size={14}/></button>
+      <div className="vision-local-note"><ShieldCheck size={14}/><span>Görsel, tarayıcı belleğinden yerel API'ye gönderilir. Sunucuya veya GitHub'a kaydedilmez.</span></div>
+    </form>
+    <section className="vision-result-panel"><div className="vision-panel-heading"><div><b>Analiz sonucu</b><small>Model yanıtı ve işlem durumu</small></div>{answer && <span className="runtime-badge runtime-on"><i/>Tamamlandı</span>}</div>
+      {answer ? <div className="vision-answer"><div className="answer-model"><span className="model-icon violet"><Sparkles size={16}/></span><span><b>{selectedModel}</b><small>Yerel model yanıtı</small></span><span className="answer-copy"><CopyButton text={answer} label="Yanıtı kopyala" /></span></div><p>{answer}</p>{meta && <div className="vision-meta">{[meta.tokens ? `${meta.tokens} çıktı tokenı` : '', meta.promptTokens ? `${meta.promptTokens} girdi tokenı` : '', meta.durationNs ? `${(meta.durationNs / 1e9).toFixed(1)} sn` : '', file ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB` : ''].filter(Boolean).join(' · ')}</div>}</div> : <div className="vision-result-empty"><div className="empty-illustration"><FileImage size={24}/></div><h2>Analiz sonucu burada</h2><p>Görseli seçip bir soru yaz. Sonuç, yerel görsel modeli çalıştırıldığında burada görünecek.</p>{!visionModels.length && <div className="vision-setup"><b>Ollama'da kurulu görsel modeli bulunamadı.</b><span>Ollama çalışırken terminalde şu komutu çalıştır:</span><code>ollama pull qwen2.5vl:3b</code><small>İndirme tamamlanınca <button type="button" onClick={refreshModels}>model listesini yenile</button>.</small></div>}</div>}
+      {busy && <div className="vision-loading"><span className="loading-orb"><Sparkles size={17}/></span><b>Model görseli inceliyor…</b><small>İlk çalıştırma model boyutuna ve donanıma göre zaman alabilir.</small></div>}
+      {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
+      <div className="vision-safety"><ShieldCheck size={14}/><span>Sonuçlar model tahminidir. Kritik kararlar için çıktıyı ayrıca doğrula.</span></div>
+    </section></div>
+  </>;
+}
