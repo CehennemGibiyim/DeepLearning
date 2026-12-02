@@ -11,7 +11,8 @@ import { StudioPage } from './pages/StudioPage.jsx';
 import { LivePage } from './pages/LivePage.jsx';
 import { TrainingPage } from './pages/TrainingPage.jsx';
 import { OutputsPage } from './pages/OutputsPage.jsx';
-import { SettingsPage } from './pages/SettingsPage.jsx';
+import { SettingsPage, applyAppearance } from './pages/SettingsPage.jsx';
+import { HelpPage } from './pages/HelpPage.jsx';
 
 function App() {
   const [page, setPage] = useState('home');
@@ -40,6 +41,8 @@ function App() {
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
+  useEffect(() => { applyAppearance(); }, []);
+
   useEffect(() => {
     const onKey = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -54,7 +57,7 @@ function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const current = sections.find((item) => item.id === page) ?? sections[0];
+  const current = page === 'help' ? { label: 'Yardım ve rehberler' } : (sections.find((item) => item.id === page) ?? sections[0]);
   const filteredModels = useMemo(() => models.filter((model) => {
     const matchesQuery = `${model.name} ${model.task} ${model.category} ${model.provider}`.toLowerCase().includes(query.toLowerCase());
     const matchesCategory = category === 'Tümü' || model.category === category;
@@ -102,7 +105,7 @@ function App() {
             <p>{engine ? (engine.ollama?.available ? `${engine.ollama.models.length} yerel model bulundu.` : 'API hazır; Ollama modeli bekleniyor.') : 'Yerel API kapalı. Kurulum için ayarları aç.'}</p>
             <button onClick={() => setPage('settings')}>Kurulumu görüntüle <ArrowRight size={13} /></button>
           </div>
-          <button className="help-link" onClick={() => toast('Yardım merkezi sonraki geliştirme adımında eklenecek.')}><CircleHelp size={16} /> Yardım ve rehberler</button>
+          <button className="help-link" onClick={() => { setPage('help'); setMenuOpen(false); }}><CircleHelp size={16} /> Yardım ve rehberler</button>
           <div className="profile-row"><div className="profile-avatar">K</div><div><b>Kullanıcı</b><span>Yerel hesap</span></div><MoreHorizontal size={18} className="muted-icon" /></div>
         </div>
       </aside>
@@ -130,6 +133,7 @@ function App() {
           {page === 'training' && <TrainingPage onQuick={openQuick} />}
           {page === 'outputs' && <OutputsPage onNavigate={setPage} />}
           {page === 'settings' && <SettingsPage engine={engine} onToast={toast} />}
+          {page === 'help' && <HelpPage />}
         </div>
       </main>
       {menuOpen && <button className="mobile-scrim" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat" />}

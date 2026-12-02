@@ -209,6 +209,7 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
         preds = [predict(x) for x in x_test]
         correct = sum(1 for a, p in zip(actual, preds) if a == p)
         metrics = {"primary": f"Doğruluk {100 * correct / len(actual):.1f}%", "detail": f"{correct}/{len(actual)} test örneği doğru", "accuracy": correct / len(actual)}
+        matrix = [[sum(1 for a, pr in zip(actual, preds) if a == row_label and pr == col_label) for col_label in labels] for row_label in labels]
         counts: dict[str, int] = {}
         for r in train_rows:
             counts[str(r[target])] = counts.get(str(r[target]), 0) + 1
@@ -217,6 +218,42 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
         baseline = {"primary": f"Doğruluk {100 * b_correct / len(actual):.1f}%", "detail": f"Çoğunluk sınıfı ({majority}) · baz model"}
 
     downsampled = loss_history if len(loss_history) <= 100 else [loss_history[int(i * (len(loss_history) - 1) / 99)] for i in range(100)]
+
+    # 5-fold cross-validation with the browser-side kNN as a reference score
+    cv_summary = None
+    try:
+        all_x = [vec(r) for r in usable]
+        folds = 5
+        fold_scores = []
+        for fold in range(folds):
+            te_idx = [i for i in range(len(usable)) if i % folds == fold]
+            tr_idx = [i for i in range(len(usable)) if i % folds != fold]
+            if not te_idx or not tr_idx:
+                continue
+            def _knn(idx):
+                dists = sorted(tr_idx, key=lambda j: sum((all_x[idx][d] - all_x[j][d]) ** 2 for d in range(in_dim)))
+                near = [usable[j][target] for j in dists[: min(5, len(dists))]]
+                if is_regression:
+                    return sum(float(v) for v in near) / len(near)
+                counts: dict[str, int] = {}
+                for v in near:
+                    counts[str(v)] = counts.get(str(v), 0) + 1
+                return max(counts, key=counts.get)
+            if is_regression:
+                errs = [(float(usable[i][target]) - _knn(i)) ** 2 for i in te_idx]
+                fold_scores.append(math.sqrt(sum(errs) / len(errs)))
+            else:
+                fold_scores.append(sum(1 for i in te_idx if str(_knn(i)) == str(usable[i][target])) / len(te_idx))
+        if fold_scores:
+            cv_summary = {
+                "method": "kNN (k=5) · 5 katlı çapraz doğrulama",
+                "metric": "RMSE" if is_regression else "doğruluk",
+                "mean": round(sum(fold_scores) / len(fold_scores), 4),
+                "folds": [round(s, 4) for s in fold_scores],
+            }
+    except Exception:
+        cv_summary = None
+
     return {
         "task_type": task_type,
         "model": f"MLP ({in_dim}→{hidden}→{out_dim})",
@@ -231,4 +268,12 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
         "final_loss": downsampled[-1] if downsampled else None,
         "metrics": metrics,
         "baseline": baseline,
+        **({"confusion": {"labels": labels, "matrix": matrix}} if not is_regression else {}),
+        **({"cross_validation": cv_summary} if cv_summary else {}),
+        "model_weights": {
+            "features": features, "means": means, "sds": sds,
+            "hidden_units": hidden, "w1": w1, "b1": b1, "w2": w2, "b2": b2,
+            "labels": labels, "is_regression": is_regression,
+            **({"y_mean": y_mean, "y_sd": y_sd} if is_regression else {}),
+        },
     }

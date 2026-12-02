@@ -112,3 +112,42 @@ class StreamingChatTests(unittest.TestCase):
             with self.assertRaisesRegex(LookupError, "yüklü değil"):
                 list(server.stream_chat("yok", "selam"))
             req.assert_not_called()
+
+
+class ChatOptionsTests(unittest.TestCase):
+    def test_system_and_temperature_are_forwarded(self):
+        captured = {}
+        def fake(path, payload=None, timeout=None):
+            captured.update(payload)
+            return {"model": "tiny-model", "message": {"content": "ok"}, "done": True}
+        with patch.object(server, "local_models", return_value=[{"name": "tiny-model"}]), patch.object(server, "_ollama_request", side_effect=fake):
+            server.run_chat("tiny-model", "selam", None, {"system": "Kısa cevap ver.", "temperature": 0.3})
+        self.assertEqual(captured["messages"][0], {"role": "system", "content": "Kısa cevap ver."})
+        self.assertEqual(captured["options"], {"temperature": 0.3})
+
+    def test_invalid_temperature_rejected(self):
+        with self.assertRaisesRegex(ValueError, "temperature"):
+            server.run_chat("tiny-model", "selam", None, {"temperature": 9})
+
+
+class ModelManagementTests(unittest.TestCase):
+    def test_delete_rejects_uninstalled(self):
+        with patch.object(server, "local_models", return_value=[]), patch.object(server.urllib.request, "urlopen") as opener:
+            with self.assertRaisesRegex(LookupError, "yüklü değil"):
+                server.delete_model("yok-model")
+            opener.assert_not_called()
+
+    def test_pull_rejects_bad_name(self):
+        with self.assertRaisesRegex(ValueError, "model adı"):
+            list(server.pull_model_events("kotu isim"))
+
+    def test_train_includes_cross_validation_and_weights(self):
+        import training as tr
+        rows = []
+        for i in range(20):
+            rows.append({"a": 7 + (i % 3), "b": i % 2, "sinif": "evet"})
+            rows.append({"a": 1 + (i % 2), "b": 4, "sinif": "hayir"})
+        result = tr.train_model({"rows": rows, "target": "sinif", "epochs": 5, "hidden_units": 4})
+        self.assertIn("cross_validation", result)
+        self.assertEqual(len(result["cross_validation"]["folds"]), 5)
+        self.assertIn("w1", result["model_weights"])

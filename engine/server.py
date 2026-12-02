@@ -16,7 +16,7 @@ from typing import Any
 from training import train_model
 from transcribe import transcribe, whisper_info
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DERINLIK_PORT", "8765"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -98,7 +98,29 @@ def health() -> dict[str, Any]:
     }
 
 
-def _chat_messages(model: str, message: str, history: Any = None) -> list[dict[str, str]]:
+def _chat_options(options: Any) -> tuple[dict[str, Any], str | None]:
+    if options is None:
+        return {}, None
+    if not isinstance(options, dict):
+        raise ValueError("Sohbet ayarları bir nesne olmalı.")
+    cleaned: dict[str, Any] = {}
+    system = options.get("system")
+    if system is not None:
+        if not isinstance(system, str) or len(system) > 2_000:
+            raise ValueError("Sistem promptu en fazla 2.000 karakter olabilir.")
+        system = system.strip() or None
+    else:
+        system = None
+    for key, low, high in (("temperature", 0.0, 2.0), ("top_p", 0.0, 1.0)):
+        value = options.get(key)
+        if value is not None:
+            if not isinstance(value, (int, float)) or not low <= float(value) <= high:
+                raise ValueError(f"{key} {low}-{high} arasında olmalı.")
+            cleaned[key] = float(value)
+    return cleaned, system
+
+
+def _chat_messages(model: str, message: str, history: Any = None, system: str | None = None) -> list[dict[str, str]]:
     if not isinstance(model, str) or not model.strip():
         raise ValueError("Bir yerel model seçmelisin.")
     if not isinstance(message, str) or not message.strip():
@@ -119,6 +141,8 @@ def _chat_messages(model: str, message: str, history: Any = None) -> list[dict[s
         while messages and sum(len(item["content"]) for item in messages) > MAX_HISTORY_CHARS:
             messages.pop(0)
     messages.append({"role": "user", "content": message})
+    if system:
+        messages.insert(0, {"role": "system", "content": system})
     return messages
 
 
@@ -128,14 +152,68 @@ def _require_installed(model: str) -> None:
         raise LookupError("Bu model Ollama üzerinde yüklü değil. Önce modeli yerel olarak indir.")
 
 
-def run_chat(model: str, message: str, history: Any = None) -> dict[str, Any]:
-    messages = _chat_messages(model, message, history)
+def delete_model(name: str) -> dict[str, Any]:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Silinecek model adını belirt.")
+    installed = {item["name"] for item in local_models()}
+    if name not in installed:
+        raise LookupError("Bu model Ollama üzerinde yüklü değil.")
+    data = json.dumps({"name": name}).encode("utf-8")
+    request = urllib.request.Request(
+        f"{OLLAMA_BASE_URL}/api/delete", data=data,
+        headers={"Content-Type": "application/json"}, method="DELETE",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            response.read()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(f"Ollama silme isteği başarısız oldu ({exc.code}): {detail}") from exc
+    except (OSError, TimeoutError, urllib.error.URLError) as exc:
+        raise ConnectionError("Ollama yanıt vermedi. Yerel Ollama servisini kontrol et.") from exc
+    return {"deleted": name}
+
+
+def pull_model_events(name: str):
+    """Yield Ollama pull progress events ({status, completed, total, ...})."""
+    if not isinstance(name, str) or not name.strip() or len(name) > 200 or any(ch.isspace() for ch in name):
+        raise ValueError("Geçerli bir model adı belirt (örn. qwen2.5:0.5b).")
+    try:
+        response = _ollama_stream_request("/api/pull", {"name": name, "stream": True}, timeout=3600)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(f"Ollama indirme isteği başarısız oldu ({exc.code}): {detail}") from exc
+    except (OSError, TimeoutError, urllib.error.URLError) as exc:
+        raise ConnectionError("Ollama yanıt vermedi. Yerel Ollama servisini kontrol et.") from exc
+    with response:
+        for raw_line in response:
+            line = raw_line.decode("utf-8", errors="replace").strip()
+            if not line:
+                continue
+            try:
+                chunk = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if chunk.get("error"):
+                raise RuntimeError(f"Ollama indirme hatası: {chunk['error']}")
+            yield {
+                "type": "progress",
+                "status": chunk.get("status", ""),
+                "completed": chunk.get("completed"),
+                "total": chunk.get("total"),
+            }
+    yield {"type": "done", "model": name}
+
+
+def run_chat(model: str, message: str, history: Any = None, options: Any = None) -> dict[str, Any]:
+    cleaned_options, system = _chat_options(options)
+    messages = _chat_messages(model, message, history, system)
     _require_installed(model)
 
     try:
         result = _ollama_request(
             "/api/chat",
-            {"model": model, "messages": messages, "stream": False},
+            {"model": model, "messages": messages, "stream": False, **({"options": cleaned_options} if cleaned_options else {})},
             timeout=300,
         )
     except urllib.error.HTTPError as exc:
@@ -158,14 +236,15 @@ def run_chat(model: str, message: str, history: Any = None) -> dict[str, Any]:
     }
 
 
-def stream_chat(model: str, message: str, history: Any = None):
+def stream_chat(model: str, message: str, history: Any = None, options: Any = None):
     """Yield {'type': 'token'|'done', ...} events from a streaming Ollama chat."""
-    messages = _chat_messages(model, message, history)
+    cleaned_options, system = _chat_options(options)
+    messages = _chat_messages(model, message, history, system)
     _require_installed(model)
     try:
         response = _ollama_stream_request(
             "/api/chat",
-            {"model": model, "messages": messages, "stream": True},
+            {"model": model, "messages": messages, "stream": True, **({"options": cleaned_options} if cleaned_options else {})},
             timeout=300,
         )
     except urllib.error.HTTPError as exc:
@@ -300,7 +379,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def _stream_chat(self, payload: dict[str, Any]) -> None:
         try:
-            events = stream_chat(payload.get("model"), payload.get("message"), payload.get("history"))
+            events = stream_chat(payload.get("model"), payload.get("message"), payload.get("history"), payload.get("options"))
             first = next(events, None)
         except ValueError as exc:
             self._send_json(400, {"error": str(exc)}); return
@@ -328,8 +407,36 @@ class RequestHandler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 return
 
+    def _stream_pull(self, payload: dict[str, Any]) -> None:
+        try:
+            events = pull_model_events(payload.get("name"))
+            first = next(events, None)
+        except ValueError as exc:
+            self._send_json(400, {"error": str(exc)}); return
+        except ConnectionError as exc:
+            self._send_json(503, {"error": str(exc)}); return
+        except RuntimeError as exc:
+            self._send_json(502, {"error": str(exc)}); return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        try:
+            for event in ([first] if first else []):
+                self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")); self.wfile.flush()
+            for event in events:
+                self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")); self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except RuntimeError as exc:
+            try:
+                self.wfile.write((json.dumps({"type": "error", "error": str(exc)}, ensure_ascii=False) + "\n").encode("utf-8")); self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                return
+
     def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete"}:
             self._send_json(404, {"error": "Bu API yolu bulunamadı."})
             return
         if not self._origin_is_allowed(self.headers.get("Origin")):
@@ -350,7 +457,12 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 self._send_json(400, {"error": "JSON isteği bir nesne olmalı."})
                 return
-            if self.path == "/api/transcribe":
+            if self.path == "/api/pull":
+                self._stream_pull(payload)
+                return
+            if self.path == "/api/models/delete":
+                result = delete_model(payload.get("name"))
+            elif self.path == "/api/transcribe":
                 result = transcribe(payload)
             elif self.path == "/api/train":
                 result = train_model(payload)
@@ -358,7 +470,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._stream_chat(payload)
                 return
             elif self.path == "/api/chat":
-                result = run_chat(payload.get("model"), payload.get("message"), payload.get("history"))
+                result = run_chat(payload.get("model"), payload.get("message"), payload.get("history"), payload.get("options"))
             else:
                 result = run_vision(payload.get("model"), payload.get("prompt"), payload.get("image"), payload.get("mime_type"))
             self._send_json(200, result)

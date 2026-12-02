@@ -7,6 +7,9 @@ export function LivePage({ onToast }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [cameraOn, setCameraOn] = useState(false);
+  const [fileUrl, setFileUrl] = useState('');
+  const [fileName, setFileName] = useState('');
+  const sourceActive = cameraOn || Boolean(fileUrl);
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState('');
   const [prompt, setPrompt] = useState('Bu karede neler var? Önemli ayrıntıları açıkla.');
@@ -35,10 +38,22 @@ export function LivePage({ onToast }) {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('Bu tarayıcı kamera erişimini desteklemiyor.');
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       streamRef.current = stream;
+      if (fileUrl) { URL.revokeObjectURL(fileUrl); setFileUrl(''); setFileName(''); }
       setCameraOn(true);
     } catch (err) {
       setError(err.name === 'NotAllowedError' ? 'Kamera izni verilmedi. Tarayıcı adres çubuğundaki kamera simgesinden izin verip tekrar dene.' : (err.message || 'Kamera açılamadı.'));
     }
+  };
+  const chooseVideoFile = (event) => {
+    const selected = event.target.files?.[0];
+    event.target.value = '';
+    if (!selected) return;
+    if (!selected.type.startsWith('video/')) { setError('Lütfen bir video dosyası seç.'); return; }
+    stopCamera();
+    if (fileUrl) URL.revokeObjectURL(fileUrl);
+    setFileUrl(URL.createObjectURL(selected));
+    setFileName(selected.name);
+    setCaptured(''); setAnswer(''); setError('');
   };
   const stopCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -50,7 +65,7 @@ export function LivePage({ onToast }) {
   const captureAndAnalyze = async () => {
     setError(''); setAnswer(''); setMeta(null);
     const video = videoRef.current;
-    if (!cameraOn || !video?.videoWidth) { setError('Önce kamerayı başlat.'); return; }
+    if (!sourceActive || !video?.videoWidth) { setError('Önce kamerayı başlat veya bir video dosyası seç.'); return; }
     if (!selectedModel) { setError('Kurulu bir görsel modeli bulunamadı (ör. ollama pull qwen2.5vl:3b).'); return; }
     if (!prompt.trim()) { setError('Kare hakkında bir soru yaz.'); return; }
     const canvas = document.createElement('canvas');
@@ -70,15 +85,15 @@ export function LivePage({ onToast }) {
     finally { setBusy(false); }
   };
 
-  return <><PageHeading eyebrow="CANLI MEDYA" title="Video ve kamera stüdyosu" description="Kamerandan tek kare yakala, yerel görsel modeline sor. Kareler diske yazılmaz; yalnızca analiz için yerel motora gönderilir." action={<span className={`runtime-badge ${cameraOn ? 'runtime-on' : ''}`}><i />{cameraOn ? 'Kamera açık' : 'Kamera kapalı'}</span>} />
-    <div className="live-layout"><div className="video-preview"><div className="preview-top"><span><span className={`status-dot ${cameraOn ? 'online' : ''}`} /> {cameraOn ? 'CANLI' : 'ÖNİZLEME'}</span><span className="preview-actions">{cameraOn ? <button className="button button-secondary small-button" onClick={stopCamera}>Kamerayı kapat</button> : <button className="button button-primary small-button" onClick={startCamera}><Video size={14}/> Kamerayı başlat</button>}</span></div>
-      <div className="live-stage">{cameraOn ? <video ref={videoRef} autoPlay playsInline muted className="live-video" aria-label="Kamera önizlemesi" /> : <div className="preview-center"><div className="video-placeholder-icon"><Video size={26} /></div><h3>Kamera kapalı</h3><p>Başlattığında tarayıcı senden açık kamera izni ister. Görüntü yalnızca bu cihazda önizlenir.</p><button className="button button-secondary" onClick={startCamera}><Plus size={15} /> Kamerayı başlat</button></div>}</div>
+  return <><PageHeading eyebrow="CANLI MEDYA" title="Video ve kamera stüdyosu" description="Kamerandan tek kare yakala, yerel görsel modeline sor. Kareler diske yazılmaz; yalnızca analiz için yerel motora gönderilir." action={<span className={`runtime-badge ${cameraOn ? 'runtime-on' : ''}`}><i />{cameraOn ? 'Kamera açık' : fileUrl ? `Dosya: ${fileName}` : 'Kamera kapalı'}</span>} />
+    <div className="live-layout"><div className="video-preview"><div className="preview-top"><span><span className={`status-dot ${cameraOn ? 'online' : ''}`} /> {cameraOn ? 'CANLI' : 'ÖNİZLEME'}</span><span className="preview-actions"><label className="button button-secondary small-button file-label">Video dosyası seç<input type="file" accept="video/*" onChange={chooseVideoFile} hidden /></label>{cameraOn ? <button className="button button-secondary small-button" onClick={stopCamera}>Kamerayı kapat</button> : <button className="button button-primary small-button" onClick={startCamera}><Video size={14}/> Kamerayı başlat</button>}</span></div>
+      <div className="live-stage">{sourceActive ? <video ref={videoRef} src={fileUrl || undefined} autoPlay={!fileUrl} controls={Boolean(fileUrl)} playsInline muted={!fileUrl} className="live-video" aria-label="Video önizlemesi" /> : <div className="preview-center"><div className="video-placeholder-icon"><Video size={26} /></div><h3>Kamera kapalı</h3><p>Başlattığında tarayıcı senden açık kamera izni ister. Görüntü yalnızca bu cihazda önizlenir.</p><button className="button button-secondary" onClick={startCamera}><Plus size={15} /> Kamerayı başlat</button></div>}</div>
       <div className="preview-bottom"><span><Monitor size={14} /> {captured ? 'Son kare yakalandı · JPEG' : 'Çıkış: kamera karesi'}</span>{captured && <img src={captured} alt="Yakalanan kare" className="captured-thumb" />}</div></div>
       <div className="pipeline-panel"><div className="panel-title"><div><b>Canlı analiz</b><small>Kare yakala ve modele sor</small></div><span className={`runtime-badge ${visionModels.length ? 'runtime-on' : ''}`}><i />{visionModels.length ? `${visionModels.length} görsel model` : 'Model yok'}</span></div>
         <label className="vision-label" htmlFor="live-prompt">KARE HAKKINDA SORU</label><textarea id="live-prompt" className="vision-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} maxLength={4000} />
         <label className="vision-label" htmlFor="live-model">YEREL GÖRSEL MODEL</label><select id="live-model" className="vision-model-select" value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} disabled={!visionModels.length}><option value="">Görsel model seç</option>{visionModels.map((model) => <option key={model.name} value={model.name}>{model.name}</option>)}</select>
         {!visionModels.length && <div className="vision-setup live-setup"><b>Ollama'da kurulu görsel modeli bulunamadı.</b><code>ollama pull qwen2.5vl:3b</code><CopyButton text="ollama pull qwen2.5vl:3b" label="Komutu kopyala" /></div>}
-        <button className="button button-primary vision-submit" onClick={captureAndAnalyze} disabled={busy || !cameraOn || !selectedModel}><Sparkles size={15}/>{busy ? 'Kare inceleniyor…' : 'Kareyi yakala ve analiz et'}</button>
+        <button className="button button-primary vision-submit" onClick={captureAndAnalyze} disabled={busy || !sourceActive || !selectedModel}><Sparkles size={15}/>{busy ? 'Kare inceleniyor…' : 'Kareyi yakala ve analiz et'}</button>
         {busy && <div className="vision-loading live-loading"><span className="loading-orb"><Sparkles size={17}/></span><b>Model kareyi inceliyor…</b></div>}
         {answer && <div className="vision-answer live-answer"><div className="answer-model"><span className="model-icon violet"><Sparkles size={16}/></span><span><b>{selectedModel}</b><small>Canlı kare yanıtı{meta?.tokens ? ` · ${meta.tokens} token` : ''}{meta?.durationNs ? ` · ${(meta.durationNs / 1e9).toFixed(1)} sn` : ''}</small></span><span className="answer-copy"><CopyButton text={answer} /></span></div><p>{answer}</p></div>}
         {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
