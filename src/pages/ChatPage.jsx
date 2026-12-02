@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { ArrowRight, ChevronDown, CircleHelp, FileText, LockKeyhole, MessageSquareText, Settings2, ShieldCheck, Sparkles, Square, Trash2, WandSparkles, X } from 'lucide-react';
-import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { CopyButton, MarkdownText, PageHeading } from '../components/ui.jsx';
 import { addResult, privacyPrefs } from '../lib/results.js';
 
 export function ChatPage({ engine }) {
@@ -65,18 +65,27 @@ export function ChatPage({ engine }) {
   const stop = () => { abortControllerRef.current?.abort(); };
   const newChat = () => { stop(); setMessages([]); setError(''); try { localStorage.removeItem('derinlik-chat-v1'); } catch { /* yoksay */ } };
 
-  const send = async (event) => {
-    event.preventDefault();
-    const content = draft.trim();
+  const regenerate = () => {
+    if (busy) return;
+    const lastUserIndex = [...messages].map((m, i) => (m.role === 'user' ? i : -1)).filter((i) => i >= 0).pop();
+    if (lastUserIndex === undefined) return;
+    const base = messages.slice(0, lastUserIndex + 1);
+    setMessages(base);
+    send(null, messages[lastUserIndex].content, base);
+  };
+
+  const send = async (event, overrideText, baseMessages) => {
+    event?.preventDefault();
+    const content = (overrideText ?? draft).trim();
     if (!content || busy) return;
     if (!selectedModel) {
       setError('Henüz yerel model yok. Ayarlardaki kurulum adımlarını takip edip modeli indirdikten sonra yeniden dene.');
       return;
     }
-    const history = messages.filter((m) => m.content).map((m) => ({ role: m.role, content: m.content }));
+    const historySource = (baseMessages ?? messages).filter((m) => m.content);
+    const history = (overrideText ? historySource.slice(0, -1) : historySource).map((m) => ({ role: m.role, content: m.content }));
     setError('');
-    setDraft('');
-    setMessages((items) => [...items, { role: 'user', content }, { role: 'assistant', content: '', model: selectedModel, streaming: true }]);
+    if (!overrideText) { setDraft(''); setMessages((items) => [...items, { role: 'user', content }, { role: 'assistant', content: '', model: selectedModel, streaming: true }]); } else { setMessages((items) => [...items, { role: 'assistant', content: '', model: selectedModel, streaming: true }]); }
     setBusy(true);
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -137,7 +146,7 @@ export function ChatPage({ engine }) {
 
   return <><PageHeading eyebrow="YEREL MODEL" title="Sohbet laboratuvarı" description="Ollama üzerinde bilgisayarına kurduğun modellerle doğrudan konuş. Yanıtlar akışlı gelir, konuşma geçmişi bu tarayıcıda saklanır." action={<span className={`runtime-badge ${models.length ? 'runtime-on' : ''}`}><i />{models.length ? `${models.length} model` : 'Model bekleniyor'}</span>} />
     <div className="chat-layout"><div className="chat-head"><div><span className="status-icon lavender"><MessageSquareText size={17}/></span><div><b>Yerel sohbet</b><small>{engine ? (engine.ollama?.available ? 'İstekler bu bilgisayardaki Ollama servisine gider.' : 'Yerel API açık; Ollama servisi henüz yanıt vermiyor.') : 'Yerel motor bağlantısı bekleniyor.'}</small></div></div><div className="chat-head-actions"><button type="button" className="button button-secondary small-button" onClick={newChat} disabled={!messages.length && !busy}><Trash2 size={13}/> Yeni sohbet</button><label className="chat-model-select"><span>MODEL</span><select value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!models.length || busy}><option value="">Model seç</option>{models.map((model) => <option key={model.name} value={model.name}>{model.name}</option>)}</select><ChevronDown size={14}/></label></div></div>
-      <div className="chat-messages">{messages.length === 0 ? <div className="chat-empty"><div className="empty-illustration"><MessageSquareText size={24}/></div><h2>Yerel modelinle konuş</h2><p>Mesajların bu uygulamadaki yerel motor üzerinden Ollama'ya iletilir. Konuşma bağlamı için önceki mesajlar da birlikte gönderilir.</p>{!models.length && <div className="chat-setup"><b>{engine?.ollama?.available ? 'Ollama çalışıyor ancak yüklü model bulunamadı.' : 'Ollama veya model henüz hazır değil.'}</b><span>Bilgisayarında Ollama kurduktan sonra terminalde çalıştır:</span><code>ollama pull qwen2.5:0.5b</code><small>Model indirildikten sonra bu ekranı yenile.</small></div>}<div className="prompt-suggestions">{['Kendini kısaca tanıt.', 'Derin öğrenme nedir?', 'Bir öğrenme planı öner.'].map((prompt) => <button key={prompt} onClick={() => setDraft(prompt)}>{prompt}<ArrowRight size={13}/></button>)}</div></div> : <div className="message-list" aria-live="polite">{messages.map((item, index) => <div className={`chat-message ${item.role}`} key={`${index}-${item.role}`}><span className="message-avatar">{item.role === 'user' ? 'K' : <Sparkles size={14}/>}</span><div className="message-body"><div className="message-label">{item.role === 'user' ? 'Sen' : item.model || selectedModel}{item.role === 'assistant' && item.content && <CopyButton text={item.content} />}</div><p>{item.content}{item.streaming && !item.content ? <span className="thinking"><i/><i/><i/> Model yanıt hazırlıyor…</span> : null}{item.streaming && item.content ? <span className="stream-caret" aria-hidden="true">▍</span> : null}</p>{(item.tokens || item.durationNs || item.stopped) ? <small>{[item.tokens ? `${item.tokens} çıktı tokenı` : '', item.durationNs ? `${(item.durationNs / 1e9).toFixed(1)} sn` : '', item.stopped ? 'durduruldu' : ''].filter(Boolean).join(' · ')}</small> : null}</div></div>)}</div>}</div>
+      <div className="chat-messages">{messages.length === 0 ? <div className="chat-empty"><div className="empty-illustration"><MessageSquareText size={24}/></div><h2>Yerel modelinle konuş</h2><p>Mesajların bu uygulamadaki yerel motor üzerinden Ollama'ya iletilir. Konuşma bağlamı için önceki mesajlar da birlikte gönderilir.</p>{!models.length && <div className="chat-setup"><b>{engine?.ollama?.available ? 'Ollama çalışıyor ancak yüklü model bulunamadı.' : 'Ollama veya model henüz hazır değil.'}</b><span>Bilgisayarında Ollama kurduktan sonra terminalde çalıştır:</span><code>ollama pull qwen2.5:0.5b</code><small>Model indirildikten sonra bu ekranı yenile.</small></div>}<div className="prompt-suggestions">{['Kendini kısaca tanıt.', 'Derin öğrenme nedir?', 'Bir öğrenme planı öner.'].map((prompt) => <button key={prompt} onClick={() => setDraft(prompt)}>{prompt}<ArrowRight size={13}/></button>)}</div></div> : <div className="message-list" aria-live="polite">{messages.map((item, index) => <div className={`chat-message ${item.role}`} key={`${index}-${item.role}`}><span className="message-avatar">{item.role === 'user' ? 'K' : <Sparkles size={14}/>}</span><div className="message-body"><div className="message-label">{item.role === 'user' ? 'Sen' : item.model || selectedModel}{item.role === 'assistant' && item.content && <CopyButton text={item.content} />}{item.role === 'assistant' && item.content && index === messages.length - 1 && !busy && <button type="button" className="copy-button" onClick={regenerate}>Yeniden üret</button>}</div><div className="md-wrap"><MarkdownText text={item.content} />{item.streaming && !item.content ? <span className="thinking"><i/><i/><i/> Model yanıt hazırlıyor…</span> : null}{item.streaming && item.content ? <span className="stream-caret" aria-hidden="true">▍</span> : null}</div>{(item.tokens || item.durationNs || item.stopped) ? <small>{[item.tokens ? `${item.tokens} çıktı tokenı` : '', item.durationNs ? `${(item.durationNs / 1e9).toFixed(1)} sn` : '', item.stopped ? 'durduruldu' : ''].filter(Boolean).join(' · ')}</small> : null}</div></div>)}</div>}</div>
       <div className="chat-tools"><span className="chat-tools-label"><WandSparkles size={13}/> METİN ARAÇLARI</span>{TEXT_TOOLS.map(([label, prefix]) => <button type="button" key={label} onClick={() => applyTool(prefix)}>{label}</button>)}<label className="chat-doc-button"><FileText size={13}/> {doc ? `Belge: ${doc.name} (${doc.chunks.length} parça)` : 'Belge ekle (.txt/.md)'}<input type="file" accept=".txt,.md" onChange={loadDoc} hidden /></label>{doc && <button type="button" className="chat-doc-button" onClick={() => setDoc(null)}><X size={13}/> Belgeyi kaldır</button>}<button type="button" className="chat-doc-button" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}><Settings2 size={13}/> Model ayarları</button></div>
       {showSettings && <div className="chat-settings"><label><span>SİSTEM PROMPTU</span><input value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} maxLength={2000} placeholder="Örn. Kısa ve Türkçe cevap ver, madde madde yaz." /></label><label><span>YARATICILIK (TEMPERATURE): {temperature}</span><input type="range" min="0" max="2" step="0.1" value={temperature} onChange={(e) => setTemperature(e.target.value)} aria-label="Temperature" /></label></div>}
       <form className="chat-composer" onSubmit={send}><textarea aria-label="Mesajın" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} placeholder={models.length ? 'Mesajını yaz… (Enter ile gönder, Shift + Enter ile alt satır)' : 'Önce bir yerel model yükle…'} rows={2} maxLength={8000} /><div className="composer-footer"><span><LockKeyhole size={13}/> Yerel motor · geçmiş bu tarayıcıda saklanır</span>{busy ? <button type="button" className="button button-secondary" onClick={stop}><Square size={13}/> Durdur</button> : <button className="button button-primary" disabled={!draft.trim()}><span>Gönder</span><ArrowRight size={14}/></button>}</div></form>

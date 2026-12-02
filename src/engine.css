@@ -77,3 +77,23 @@ html[data-accent="blue"] .copy-button{color:#9fc0ff} html[data-accent="green"] .
 .chat-settings label{display:grid;gap:5px}.chat-settings span{font-size:7px;letter-spacing:.7px;color:#9aa1ad;font-weight:700}
 .chat-settings input[type="text"],.chat-settings input:not([type]){height:32px;background:#171b24;color:#d8dbe3;border:1px solid #303642;border-radius:6px;padding:0 8px;font-size:9px}
 .chat-settings input[type="range"]{accent-color:#9878ff}
+.pull-row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid #292e39;margin-bottom:10px}
+.pull-row>div{display:flex;flex-direction:column;gap:3px}.pull-row b{font-size:10px}.pull-row small{font-size:8px;color:#868e9b}
+.pull-controls{display:flex;gap:7px;flex-wrap:wrap}
+.pull-controls input{height:32px;background:#171b24;color:#d8dbe3;border:1px solid #303642;border-radius:6px;padding:0 8px;font-size:9px;min-width:190px}
+.pull-progress{display:grid;gap:6px;padding-bottom:10px}.pull-progress span{font-size:8px;color:#b9c0cd}
+.pull-bar{height:7px;background:#222836;border-radius:10px;overflow:hidden}.pull-bar i{display:block;height:100%;background:#9878ff;transition:width .2s}
+.danger-button{color:#e39a9a!important}
+.md-wrap{font-size:10px;line-height:1.7;color:#d6dae2}
+.md-line,.md-li{margin:2px 0}.md-gap{height:7px}.md-h{font-weight:700;color:#efeaff;margin:7px 0 3px}
+.md-code{font-family:ui-monospace,Menlo,monospace;background:#211e2e;border:1px solid #3b3450;padding:1px 5px;border-radius:4px;font-size:9px}
+.md-pre{background:#0b0e14;border:1px solid #2b303b;border-radius:7px;padding:9px;overflow:auto}
+.md-pre code{font-family:ui-monospace,Menlo,monospace;font-size:9px;white-space:pre}
+.md-wrap a{color:#b3a1ff}
+.batch-box{display:grid;gap:7px;margin-top:10px;border-top:1px solid #292e39;padding-top:9px}
+.batch-results{display:grid;gap:7px}
+.batch-item{background:#151922;border:1px solid #292e39;border-radius:7px;padding:8px}
+.batch-item b{font-size:9px}.batch-item p{font-size:9px;color:#c9cedb;line-height:1.6;white-space:pre-wrap}
+.results-search{margin-bottom:10px;max-width:420px}
+.flow-progress{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #292e39;font-size:8px;color:#b9c0cd;flex-wrap:wrap}
+.flow-progress .pull-bar{flex:1;min-width:120px}

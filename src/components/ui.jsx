@@ -23,3 +23,37 @@ export function CopyButton({ text, label = 'Kopyala' }) {
 export function PageHeading({ eyebrow, title, description, action }) {
   return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>;
 }
+
+function renderInline(text, keyPrefix) {
+  const parts = [];
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:[^)\s]+\))/g;
+  let last = 0; let match; let i = 0;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    const token = match[0];
+    if (token.startsWith('**')) parts.push(<strong key={`${keyPrefix}-${i}`}>{token.slice(2, -2)}</strong>);
+    else if (token.startsWith('`')) parts.push(<code key={`${keyPrefix}-${i}`} className="md-code">{token.slice(1, -1)}</code>);
+    else { const m = token.match(/\[([^\]]+)\]\((https?:[^)\s]+)\)/); parts.push(<a key={`${keyPrefix}-${i}`} href={m[2]} target="_blank" rel="noreferrer">{m[1]}</a>); }
+    last = match.index + token.length; i += 1;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+export function MarkdownText({ text }) {
+  const blocks = String(text ?? '').split(/```/);
+  return <>{blocks.map((block, bi) => {
+    if (bi % 2 === 1) {
+      const code = block.replace(/^[a-zA-Z0-9_-]*\n/, '');
+      return <pre key={bi} className="md-pre"><code>{code}</code></pre>;
+    }
+    return block.split('\n').map((line, li) => {
+      const key = `${bi}-${li}`;
+      if (/^#{1,3}\s/.test(line)) return <div key={key} className="md-h">{renderInline(line.replace(/^#{1,3}\s/, ''), key)}</div>;
+      if (/^\s*[-*]\s+/.test(line)) return <div key={key} className="md-li">• {renderInline(line.replace(/^\s*[-*]\s+/, ''), key)}</div>;
+      if (/^\s*\d+[.)]\s+/.test(line)) return <div key={key} className="md-li">{renderInline(line, key)}</div>;
+      if (!line.trim()) return <div key={key} className="md-gap" />;
+      return <div key={key} className="md-line">{renderInline(line, key)}</div>;
+    });
+  })}</>;
+}
