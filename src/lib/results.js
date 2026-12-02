@@ -5,7 +5,11 @@ export function readResults() {
     return Array.isArray(raw) ? raw.filter((r) => r && ['chat', 'vision', 'training', 'audio'].includes(r.type) && typeof r.content === 'string') : [];
   } catch { return []; }
 }
+export function privacyPrefs() {
+  try { return { saveResults: true, saveChat: true, ...JSON.parse(localStorage.getItem('derinlik-privacy') || '{}') }; } catch { return { saveResults: true, saveChat: true }; }
+}
 export function addResult(entry) {
+  if (!privacyPrefs().saveResults) return;
   try {
     const items = [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date().toISOString(), ...entry }, ...readResults()].slice(0, 100);
     localStorage.setItem(RESULTS_KEY, JSON.stringify(items));

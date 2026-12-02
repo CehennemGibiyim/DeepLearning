@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, CircleHelp, FileAudio, FolderOpen, LockKeyhole, Mic, ShieldCheck, Sparkles, Square, X } from 'lucide-react';
+import { AudioLines, CircleHelp, FileAudio, FolderOpen, LockKeyhole, Mic, ShieldCheck, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
 import { addResult } from '../lib/results.js';
 
@@ -14,6 +14,19 @@ export function AudioPage({ engine }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [ttsText, setTtsText] = useState('');
+  const [speaking, setSpeaking] = useState(false);
+  const speak = () => {
+    if (!('speechSynthesis' in window)) { setError('Bu tarayıcı metin seslendirmeyi desteklemiyor.'); return; }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(ttsText.trim() || text);
+    utter.lang = language === 'en' ? 'en-US' : 'tr-TR';
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utter);
+  };
+  const stopSpeak = () => { window.speechSynthesis?.cancel(); setSpeaking(false); };
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
   const whisper = engine?.whisper;
@@ -87,6 +100,7 @@ export function AudioPage({ engine }) {
       <button className="button button-primary vision-submit" disabled={busy || !file}><Sparkles size={15}/>{busy ? 'Metin çıkarılıyor…' : 'Metne çevir'}</button>
       <div className="vision-local-note"><ShieldCheck size={14}/><span>Ses, yerel motora Base64 ile gönderilir; motor sesi geçici klasörde işleyip siler, Git&apos;e veya sunucuya kaydetmez.</span></div>
       {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
+      <div className="tts-box"><label className="vision-label" htmlFor="tts-text">METNİ SESLENDİR (TARAYICI)</label><textarea id="tts-text" className="vision-prompt" rows={3} value={ttsText} onChange={(e) => setTtsText(e.target.value)} placeholder="Seslendirilecek metni yaz; boş bırakırsan deşifre metni okunur." /><span className="button-row"><button type="button" className="button button-secondary" onClick={speak} disabled={!ttsText.trim() && !text}><Volume2 size={14}/> Seslendir</button>{speaking && <button type="button" className="button button-secondary" onClick={stopSpeak}><Square size={13}/> Durdur</button>}</span><small className="result-note">Seslendirme tarayıcının yerleşik sesleriyle yapılır; kuruluma gerek yoktur.</small></div>
     </form>
     <section className="vision-result-panel"><div className="vision-panel-heading"><div><b>Çıktı metni</b><small>Whisper sonucu</small></div>{text && <span className="runtime-badge runtime-on"><i/>Tamamlandı</span>}</div>
       {text ? <div className="vision-answer"><div className="answer-model"><span className="model-icon mint"><AudioLines size={16}/></span><span><b>{file?.name}</b><small>Yerel Whisper çıktısı · Sonuçlar&apos;a kaydedildi</small></span><span className="answer-copy"><CopyButton text={text} label="Metni kopyala" /></span></div><p>{text}</p></div>

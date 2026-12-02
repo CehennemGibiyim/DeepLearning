@@ -71,6 +71,8 @@ export function TrainingPage({ onQuick }) {
   const [epochs, setEpochs] = useState(60);
   const [hiddenUnits, setHiddenUnits] = useState(8);
   const [learningRate, setLearningRate] = useState(0.05);
+  const [clusterK, setClusterK] = useState(3);
+  const [extra, setExtra] = useState(null);
   const columns = data.length ? Object.keys(data[0]) : [];
   const numericColumns = columns.filter((col) => data.some((r) => r[col] !== '' && !Number.isNaN(Number(r[col]))) && data.filter((r) => r[col] !== '').every((r) => !Number.isNaN(Number(r[col]))));
   const targetNumeric = target && numericColumns.includes(target);
@@ -161,7 +163,13 @@ export function TrainingPage({ onQuick }) {
           return { primary: `Doğruluk ${(100 * correct / actual.length).toFixed(1)}%`, detail: `${correct}/${actual.length} test örneği doğru` };
         };
         const knn = evaluate(knnPredict); const base = evaluate(baselinePredict);
-        const summary = { taskType, target, features, train: train.length, test: test.length, knn, base, fileName: fileName || 'örnek veri' };
+        let confusion;
+        if (!isRegression) {
+          const labs = [...new Set(usable.map((r) => String(r[target])))].sort();
+          const testPreds = test.map((r) => String(knnPredict(r)));
+          confusion = { labels: labs, matrix: labs.map((rl) => labs.map((cl) => test.filter((r, i) => String(r[target]) === rl && testPreds[i] === cl).length)) };
+        }
+        const summary = { taskType, target, features, train: train.length, test: test.length, knn, base, fileName: fileName || 'örnek veri', confusion };
         setResult(summary);
         addResult({ type: 'training', model: `kNN (k=${k}) · ${taskType}`, prompt: `${summary.fileName} · hedef: ${target} · özellikler: ${features.join(', ')}`, content: `kNN: ${knn.primary} (${knn.detail})\nBaz model: ${base.primary} (${base.detail})\nEğitim: ${train.length} satır · Test: ${test.length} satır · Bölünme: %80/%20 (sabit tohum 42)`, fileName: summary.fileName });
       } catch (err) { setError(err.message || 'Deney çalıştırılamadı.'); }
@@ -179,11 +187,60 @@ export function TrainingPage({ onQuick }) {
       const response = await fetch('/api/train', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: data, target, epochs: Number(epochs), hidden_units: Number(hiddenUnits), learning_rate: Number(learningRate) }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Eğitim tamamlanamadı. Yerel motor çalışıyor mu? (python engine/server.py)');
-      const summary = { taskType: payload.task_type, target: payload.target, features: payload.features, train: payload.train_rows, test: payload.test_rows, knn: payload.metrics, base: payload.baseline, fileName: fileName || 'örnek veri', modelName: `${payload.model} · yerel motor`, lossHistory: payload.loss_history };
+      const summary = { taskType: payload.task_type, target: payload.target, features: payload.features, train: payload.train_rows, test: payload.test_rows, knn: payload.metrics, base: payload.baseline, fileName: fileName || 'örnek veri', modelName: `${payload.model} · yerel motor`, lossHistory: payload.loss_history, confusion: payload.confusion };
       setResult(summary);
       addResult({ type: 'training', model: `${payload.model} · ${payload.task_type}`, prompt: `${summary.fileName} · hedef: ${payload.target} · ${payload.epochs} epoch`, content: `${payload.model}: ${payload.metrics.primary} (${payload.metrics.detail})\nBaz model: ${payload.baseline.primary} (${payload.baseline.detail})\nEğitim: ${payload.train_rows} · Test: ${payload.test_rows} · Son kayıp: ${payload.final_loss}`, fileName: summary.fileName });
     } catch (err) { setError(err.message || 'Yerel motora ulaşılamadı.'); }
     finally { setRunning(false); }
+  };
+
+
+  const runClustering = () => {
+    const feats = numericColumns.filter((c) => c !== target);
+    if (!feats.length || data.length < 6) { setError('Kümeleme için sayısal sütunlar ve en az 6 satır gerekli.'); return; }
+    const rows = data.filter((r) => feats.every((f) => r[f] !== ''));
+    const stats = feats.map((f) => { const vs = rows.map((r) => Number(r[f])); const m = vs.reduce((a, b) => a + b, 0) / vs.length; return { m, sd: Math.sqrt(vs.reduce((a, b) => a + (b - m) ** 2, 0) / vs.length) || 1 }; });
+    const vecs = rows.map((r) => feats.map((f, i) => (Number(r[f]) - stats[i].m) / stats[i].sd));
+    const k = Math.min(Number(clusterK), rows.length);
+    let centers = vecs.filter((_, i) => i % Math.max(1, Math.floor(vecs.length / k)) === 0).slice(0, k);
+    let assign = new Array(rows.length).fill(0);
+    for (let iter = 0; iter < 50; iter += 1) {
+      assign = vecs.map((v) => { let best = 0, bd = Infinity; centers.forEach((c, ci) => { const d = v.reduce((s, x, i) => s + (x - c[i]) ** 2, 0); if (d < bd) { bd = d; best = ci; } }); return best; });
+      const next = centers.map((c, ci) => { const members = vecs.filter((_, i) => assign[i] === ci); return members.length ? c.map((_, fi) => members.reduce((s, v) => s + v[fi], 0) / members.length) : c; });
+      if (JSON.stringify(next) === JSON.stringify(centers)) break;
+      centers = next;
+    }
+    const sizes = centers.map((_, ci) => assign.filter((a) => a === ci).length);
+    const out = { kind: 'Kümeleme (k-means)', text: sizes.map((s, i) => `Küme ${i + 1}: ${s} satır`).join(' · '), sizes, feats };
+    setExtra(out);
+    addResult({ type: 'training', model: `k-means (k=${k})`, prompt: `${fileName || 'veri'} · özellikler: ${feats.join(', ')}`, content: out.text, fileName: fileName || 'veri' });
+  };
+  const runAnomaly = () => {
+    const col = target && numericColumns.includes(target) ? target : numericColumns[0];
+    if (!col) { setError('Anomali için sayısal sütun gerekli.'); return; }
+    const clean = data.map((r, i) => ({ i, v: Number(r[col]), raw: r[col] })).filter((x) => x.raw !== '' && !Number.isNaN(x.v));
+    const mean = clean.reduce((s, x) => s + x.v, 0) / (clean.length || 1);
+    const sd = Math.sqrt(clean.reduce((s, x) => s + (x.v - mean) ** 2, 0) / (clean.length || 1)) || 1;
+    const found = clean.filter((x) => Math.abs((x.v - mean) / sd) > 2.5);
+    const out = { kind: `Anomali tespiti · ${col}`, text: found.length ? found.slice(0, 12).map((x) => `Satır ${x.i + 2}: ${x.v} (z=${((x.v - mean) / sd).toFixed(2)})`).join('\n') : 'Eşik (|z| > 2.5) üzerinde anomali bulunamadı.', sizes: [], feats: [col] };
+    setExtra(out);
+    addResult({ type: 'training', model: 'Anomali (z-skoru)', prompt: `${fileName || 'veri'} · sütun: ${col}`, content: out.text, fileName: fileName || 'veri' });
+  };
+  const runForecast = () => {
+    const col = target && numericColumns.includes(target) ? target : numericColumns[0];
+    if (!col) { setError('Zaman serisi için sayısal sütun gerekli.'); return; }
+    const series = data.map((r) => Number(r[col])).filter((v) => !Number.isNaN(v));
+    if (series.length < 8) { setError('Zaman serisi için en az 8 sayısal değer gerekli.'); return; }
+    const horizon = 5; const win = Math.min(5, series.length);
+    const ma = [];
+    for (let h = 0; h < horizon; h += 1) { const pool = [...series.slice(-win + Math.min(h, 0)), ...ma].slice(-win); const base = [...series, ...ma]; ma.push(base.slice(-win).reduce((a, b) => a + b, 0) / win); }
+    const n = series.length; const xm = (n - 1) / 2; const ym = series.reduce((a, b) => a + b, 0) / n;
+    const slope = series.reduce((s, y, x) => s + (x - xm) * (y - ym), 0) / (series.reduce((s, _y, x) => s + (x - xm) ** 2, 0) || 1);
+    const trend = Array.from({ length: horizon }, (_, h) => ym + slope * (n + h - xm));
+    const combined = trend.map((v, i) => ((v + ma[i]) / 2));
+    const out = { kind: `Zaman serisi tahmini · ${col}`, text: combined.map((v, i) => `+${i + 1}: ${v.toFixed(2)} (trend ${trend[i].toFixed(2)} · hareketli ort. ${ma[i].toFixed(2)})`).join('\n'), series, forecast: combined, feats: [col] };
+    setExtra(out);
+    addResult({ type: 'training', model: 'Zaman serisi (trend + hareketli ortalama)', prompt: `${fileName || 'veri'} · sütun: ${col} · 5 adım`, content: out.text, fileName: fileName || 'veri' });
   };
 
   return <><PageHeading eyebrow="EĞİTİM VE DENEYLER" title="Eğitim alanı" description="CSV veri setini tarayıcında aç, istatistikleri gör ve basit bir kNN deneyi çalıştır. Veri tarayıcıdan çıkmaz." action={<button className="button button-primary" onClick={() => onQuick('Eğitim')}><Plus size={16} /> Eğitim tasarla</button>} />
@@ -203,9 +260,10 @@ export function TrainingPage({ onQuick }) {
       {!data.length ? <div className="vision-result-empty"><div className="empty-illustration"><BarChart3 size={24}/></div><h2>Henüz veri seti yok</h2><p>Bir CSV seç veya örnek veri setiyle hemen dene. Eğitim ilerlemesi ve metrikler burada görünecek.</p></div> : <>
       <div className="table-wrap"><table className="data-table"><thead><tr>{columns.map((c) => <th key={c}>{c}{c === target ? ' 🎯' : ''}</th>)}</tr></thead><tbody>{data.slice(0, 8).map((r, i) => <tr key={i}>{columns.map((c) => <td key={c}>{r[c]}</td>)}</tr>)}</tbody></table></div>
       <div className="col-stats">{columns.map((c) => { const s = columnStats(c); return <div key={c} className="col-stat"><b>{c}</b><small>{s.text} · eksik {s.missing}</small></div>; })}</div>
-      {result && <div className="vision-answer training-result"><div className="answer-model"><span className="model-icon violet"><BarChart3 size={16}/></span><span><b>{result.taskType} · {result.modelName || 'kNN (k=5)'}</b><small>{result.fileName} · hedef: {result.target}</small></span><span className="answer-copy"><CopyButton text={`kNN: ${result.knn.primary} (${result.knn.detail}) | Baz: ${result.base.primary} (${result.base.detail})`} /></span></div><div className="metric-grid"><div><span>kNN</span><b>{result.knn.primary}</b><small>{result.knn.detail}</small></div><div><span>Baz model</span><b>{result.base.primary}</b><small>{result.base.detail}</small></div><div><span>Bölünme</span><b>{result.train} / {result.test}</b><small>eğitim / test satırı</small></div></div>{result.lossHistory?.length > 1 && <div className="loss-chart"><span>EĞİTİM KAYBI (EPOCH)</span><svg viewBox="0 0 300 70" role="img" aria-label="Eğitim kaybı eğrisi" preserveAspectRatio="none"><polyline fill="none" stroke="#a995ff" strokeWidth="2" points={result.lossHistory.map((v, i) => `${(i / (result.lossHistory.length - 1)) * 300},${66 - ((v - Math.min(...result.lossHistory)) / ((Math.max(...result.lossHistory) - Math.min(...result.lossHistory)) || 1)) * 60}`).join(' ')} /></svg><small>İlk: {result.lossHistory[0]} · Son: {result.lossHistory[result.lossHistory.length - 1]}</small></div>}<p className="result-note">Sonuç Sonuçlar ekranına kaydedildi. Bu basit bir tarayıcı deneyidir; derin öğrenme eğitimi için yerel motor modülü sonraki adımda eklenecek.</p></div>}
+      {result && <div className="vision-answer training-result"><div className="answer-model"><span className="model-icon violet"><BarChart3 size={16}/></span><span><b>{result.taskType} · {result.modelName || 'kNN (k=5)'}</b><small>{result.fileName} · hedef: {result.target}</small></span><span className="answer-copy"><CopyButton text={`kNN: ${result.knn.primary} (${result.knn.detail}) | Baz: ${result.base.primary} (${result.base.detail})`} /></span></div><div className="metric-grid"><div><span>kNN</span><b>{result.knn.primary}</b><small>{result.knn.detail}</small></div><div><span>Baz model</span><b>{result.base.primary}</b><small>{result.base.detail}</small></div><div><span>Bölünme</span><b>{result.train} / {result.test}</b><small>eğitim / test satırı</small></div></div>{result.lossHistory?.length > 1 && <div className="loss-chart"><span>EĞİTİM KAYBI (EPOCH)</span><svg viewBox="0 0 300 70" role="img" aria-label="Eğitim kaybı eğrisi" preserveAspectRatio="none"><polyline fill="none" stroke="#a995ff" strokeWidth="2" points={result.lossHistory.map((v, i) => `${(i / (result.lossHistory.length - 1)) * 300},${66 - ((v - Math.min(...result.lossHistory)) / ((Math.max(...result.lossHistory) - Math.min(...result.lossHistory)) || 1)) * 60}`).join(' ')} /></svg><small>İlk: {result.lossHistory[0]} · Son: {result.lossHistory[result.lossHistory.length - 1]}</small></div>}{result.confusion && <div className="confusion"><span>KARMAŞIKLIK MATRİSİ (satır: gerçek, sütun: tahmin)</span><table className="data-table"><thead><tr><th></th>{result.confusion.labels.map((l) => <th key={l}>{l}</th>)}</tr></thead><tbody>{result.confusion.matrix.map((row, ri) => <tr key={ri}><th>{result.confusion.labels[ri]}</th>{row.map((v, ci) => <td key={ci} className={ri === ci ? 'diag' : ''}>{v}</td>)}</tr>)}</tbody></table></div>}<p className="result-note">Sonuç Sonuçlar ekranına kaydedildi. Yerel motor modu, saf Python MLP eğitimi çalıştırır; tarayıcı modu hızlı kNN karşılaştırmasıdır.</p></div>}
       </>}
     </section></div>
+    {data.length > 0 && <section className="analysis-panel"><div className="vision-panel-heading"><div><b>Ek öğrenme araçları</b><small>Kümeleme · anomali · zaman serisi (tarayıcıda)</small></div></div><div className="suggest-grid"><label><span>KÜME SAYISI (K)</span><input type="number" min="2" max="6" value={clusterK} onChange={(e) => setClusterK(e.target.value)} aria-label="Küme sayısı" /></label><button type="button" className="button button-secondary" onClick={runClustering}>Kümelemeyi çalıştır (k-means)</button><button type="button" className="button button-secondary" onClick={runAnomaly}>Anomali tespit et (z-skoru)</button><button type="button" className="button button-secondary" onClick={runForecast}>Zaman serisi tahmini (5 adım)</button></div><small className="result-note">Sayısal sütunlar kullanılır; hedef seçiliyse anomali/zaman serisi hedef sütunda, değilse ilk sayısal sütunda çalışır.</small>{extra && <div className="vision-answer analysis-result"><div className="answer-model"><span className="model-icon teal"><BarChart3 size={16}/></span><span><b>{extra.kind}</b><small>Sonuçlar'a kaydedildi</small></span><span className="answer-copy"><CopyButton text={extra.text} /></span></div><p>{extra.text}</p>{extra.forecast && <svg viewBox="0 0 300 70" className="forecast-chart" role="img" aria-label="Zaman serisi grafiği" preserveAspectRatio="none"><polyline fill="none" stroke="#77b5f3" strokeWidth="2" points={[...extra.series.slice(-20), ...extra.forecast].map((v, i, arr) => `${(i / (arr.length - 1)) * 300},${66 - ((v - Math.min(...arr)) / ((Math.max(...arr) - Math.min(...arr)) || 1)) * 60}`).join(' ')} /></svg>}</div>}</section>}
     <div className="info-strip"><div><Gauge size={17}/><span><b>Kaynak farkındalığı</b><small>Deney tarayıcıda çalışır; büyük verilerde (5.000+ satır) yerel motor gerekir.</small></span></div><div><Clock3 size={17}/><span><b>Tekrarlanabilir deneyler</b><small>Sabit tohum (42) ve aynı bölünme ile sonuçlar tekrar üretilebilir; deney Sonuçlar'a kaydedilir.</small></span></div></div>
   </>;
 }

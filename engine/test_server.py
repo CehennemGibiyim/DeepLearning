@@ -112,3 +112,19 @@ class StreamingChatTests(unittest.TestCase):
             with self.assertRaisesRegex(LookupError, "yüklü değil"):
                 list(server.stream_chat("yok", "selam"))
             req.assert_not_called()
+
+
+class ChatOptionsTests(unittest.TestCase):
+    def test_system_and_temperature_are_forwarded(self):
+        captured = {}
+        def fake(path, payload=None, timeout=None):
+            captured.update(payload)
+            return {"model": "tiny-model", "message": {"content": "ok"}, "done": True}
+        with patch.object(server, "local_models", return_value=[{"name": "tiny-model"}]), patch.object(server, "_ollama_request", side_effect=fake):
+            server.run_chat("tiny-model", "selam", None, {"system": "Kısa cevap ver.", "temperature": 0.3})
+        self.assertEqual(captured["messages"][0], {"role": "system", "content": "Kısa cevap ver."})
+        self.assertEqual(captured["options"], {"temperature": 0.3})
+
+    def test_invalid_temperature_rejected(self):
+        with self.assertRaisesRegex(ValueError, "temperature"):
+            server.run_chat("tiny-model", "selam", None, {"temperature": 9})

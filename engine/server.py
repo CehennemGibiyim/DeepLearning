@@ -98,7 +98,29 @@ def health() -> dict[str, Any]:
     }
 
 
-def _chat_messages(model: str, message: str, history: Any = None) -> list[dict[str, str]]:
+def _chat_options(options: Any) -> tuple[dict[str, Any], str | None]:
+    if options is None:
+        return {}, None
+    if not isinstance(options, dict):
+        raise ValueError("Sohbet ayarları bir nesne olmalı.")
+    cleaned: dict[str, Any] = {}
+    system = options.get("system")
+    if system is not None:
+        if not isinstance(system, str) or len(system) > 2_000:
+            raise ValueError("Sistem promptu en fazla 2.000 karakter olabilir.")
+        system = system.strip() or None
+    else:
+        system = None
+    for key, low, high in (("temperature", 0.0, 2.0), ("top_p", 0.0, 1.0)):
+        value = options.get(key)
+        if value is not None:
+            if not isinstance(value, (int, float)) or not low <= float(value) <= high:
+                raise ValueError(f"{key} {low}-{high} arasında olmalı.")
+            cleaned[key] = float(value)
+    return cleaned, system
+
+
+def _chat_messages(model: str, message: str, history: Any = None, system: str | None = None) -> list[dict[str, str]]:
     if not isinstance(model, str) or not model.strip():
         raise ValueError("Bir yerel model seçmelisin.")
     if not isinstance(message, str) or not message.strip():
@@ -119,6 +141,8 @@ def _chat_messages(model: str, message: str, history: Any = None) -> list[dict[s
         while messages and sum(len(item["content"]) for item in messages) > MAX_HISTORY_CHARS:
             messages.pop(0)
     messages.append({"role": "user", "content": message})
+    if system:
+        messages.insert(0, {"role": "system", "content": system})
     return messages
 
 
@@ -128,14 +152,15 @@ def _require_installed(model: str) -> None:
         raise LookupError("Bu model Ollama üzerinde yüklü değil. Önce modeli yerel olarak indir.")
 
 
-def run_chat(model: str, message: str, history: Any = None) -> dict[str, Any]:
-    messages = _chat_messages(model, message, history)
+def run_chat(model: str, message: str, history: Any = None, options: Any = None) -> dict[str, Any]:
+    cleaned_options, system = _chat_options(options)
+    messages = _chat_messages(model, message, history, system)
     _require_installed(model)
 
     try:
         result = _ollama_request(
             "/api/chat",
-            {"model": model, "messages": messages, "stream": False},
+            {"model": model, "messages": messages, "stream": False, **({"options": cleaned_options} if cleaned_options else {})},
             timeout=300,
         )
     except urllib.error.HTTPError as exc:
@@ -158,14 +183,15 @@ def run_chat(model: str, message: str, history: Any = None) -> dict[str, Any]:
     }
 
 
-def stream_chat(model: str, message: str, history: Any = None):
+def stream_chat(model: str, message: str, history: Any = None, options: Any = None):
     """Yield {'type': 'token'|'done', ...} events from a streaming Ollama chat."""
-    messages = _chat_messages(model, message, history)
+    cleaned_options, system = _chat_options(options)
+    messages = _chat_messages(model, message, history, system)
     _require_installed(model)
     try:
         response = _ollama_stream_request(
             "/api/chat",
-            {"model": model, "messages": messages, "stream": True},
+            {"model": model, "messages": messages, "stream": True, **({"options": cleaned_options} if cleaned_options else {})},
             timeout=300,
         )
     except urllib.error.HTTPError as exc:
@@ -300,7 +326,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def _stream_chat(self, payload: dict[str, Any]) -> None:
         try:
-            events = stream_chat(payload.get("model"), payload.get("message"), payload.get("history"))
+            events = stream_chat(payload.get("model"), payload.get("message"), payload.get("history"), payload.get("options"))
             first = next(events, None)
         except ValueError as exc:
             self._send_json(400, {"error": str(exc)}); return
@@ -358,7 +384,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._stream_chat(payload)
                 return
             elif self.path == "/api/chat":
-                result = run_chat(payload.get("model"), payload.get("message"), payload.get("history"))
+                result = run_chat(payload.get("model"), payload.get("message"), payload.get("history"), payload.get("options"))
             else:
                 result = run_vision(payload.get("model"), payload.get("prompt"), payload.get("image"), payload.get("mime_type"))
             self._send_json(200, result)

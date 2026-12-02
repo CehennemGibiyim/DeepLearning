@@ -209,6 +209,7 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
         preds = [predict(x) for x in x_test]
         correct = sum(1 for a, p in zip(actual, preds) if a == p)
         metrics = {"primary": f"Doğruluk {100 * correct / len(actual):.1f}%", "detail": f"{correct}/{len(actual)} test örneği doğru", "accuracy": correct / len(actual)}
+        matrix = [[sum(1 for a, pr in zip(actual, preds) if a == row_label and pr == col_label) for col_label in labels] for row_label in labels]
         counts: dict[str, int] = {}
         for r in train_rows:
             counts[str(r[target])] = counts.get(str(r[target]), 0) + 1
@@ -231,4 +232,5 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
         "final_loss": downsampled[-1] if downsampled else None,
         "metrics": metrics,
         "baseline": baseline,
+        **({"confusion": {"labels": labels, "matrix": matrix}} if not is_regression else {}),
     }
