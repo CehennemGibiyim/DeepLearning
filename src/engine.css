@@ -29,3 +29,14 @@ textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px
 .live-setup{margin-top:9px}
 .live-loading{min-height:120px}
 .live-answer{margin-top:11px;text-align:left}
+.model-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.model-open-ghost{background:none!important;border:0;color:#8f97a6!important;padding-left:2px}
+.model-registry{margin-top:11px;border-top:1px solid #2a2f3a;padding-top:10px;display:grid;gap:8px;text-align:left}
+.model-registry>div{display:grid;gap:3px}
+.model-registry span{font-size:7px;letter-spacing:.8px;color:#8b93a2;font-weight:700}
+.model-registry b,.model-registry a,.model-registry p{font-size:9px;line-height:1.55;color:#c9cedb;margin:0}
+.model-registry a{color:#b3a1ff;text-decoration:none}
+.model-registry a:hover{text-decoration:underline}
+.model-registry small{font-size:7px;color:#79818f;line-height:1.5}
+.registry-install{display:flex!important;align-items:center;gap:7px;flex-wrap:wrap}
+.registry-install code{font-family:ui-monospace,Menlo,monospace;color:#b8a5ff;background:#211e2e;border:1px solid #3b3450;padding:5px 7px;border-radius:5px;font-size:8px}
