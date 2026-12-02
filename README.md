@@ -2,11 +2,20 @@
 
 Derinlik, farklı derin öğrenme görevlerini tek bir yerel çalışma alanında toplamayı hedefleyen web arayüzü prototipidir.
 
-## Şu anki aşama: Yerel motor, metin ve görsel çıkarımı
+## Şu anki aşama: Yerel motor, akışlı sohbet, görsel/canlı analiz, eğitim deneyi ve sonuç geçmişi
 
-Arayüzde Genel Bakış, Model Kütüphanesi, Hızlı İşlem sihirbazı, AI Stüdyosu, Görüntü Analizi, Canlı Medya, Eğitimler, Sonuçlar, Yerel Sohbet ve Ayarlar ekranları bulunur. Katalogdaki örnek kartlar tanıtım amaçlıdır; bilgisayarda gerçekten kurulu modeller ayrı bir listede Ollama'dan sorgulanır.
+Arayüzde Genel Bakış, Model Kütüphanesi, Hızlı İşlem sihirbazı, AI Stüdyosu, Görüntü Analizi, Canlı Medya, Eğitimler, Sonuçlar, Yerel Sohbet ve Ayarlar ekranları bulunur. Katalog kartlarında lisans/kaynak/donanım bilgisini gösteren kayıt defteri paneli vardır; bilgisayarda gerçekten kurulu modeller ayrı bir listede Ollama'dan sorgulanır.
 
-Python yerel motoru standart kütüphane ile `/api/health`, `/api/models`, `/api/chat` ve `/api/vision` uç noktalarını sunar. Metin ve görsel istekleri yalnızca bilgisayarda kurulu Ollama modeline iletilir. Görsel analizi JPEG, PNG ve WebP dosyalarını destekler, dosya başına 10 MB sınırı uygular ve görselleri diske yazmaz. Ollama ya da uygun model kurulu değilse arayüz bunu bildirir; sahte yanıt üretmez. Servis varsayılan olarak yalnızca `127.0.0.1:8765` üzerinde dinler. Model ağırlıkları ve kullanıcı dosyaları Git'e eklenmez.
+Özellikler:
+- **Yerel Sohbet:** Akışlı (streaming) yanıt, çok turlu bağlam, durdurma, yeni sohbet; geçmiş tarayıcıda saklanır.
+- **Görüntü Analizi:** Dosya seçimi, sürükle-bırak ve Ctrl+V yapıştırma; hazır sorular; token/süre bilgisi.
+- **Canlı Medya:** İzinli webcam önizlemesi, tek kare yakalama ve yerel görsel modelle analiz (kare diske yazılmaz).
+- **Ses İşleme:** Whisper CLI kuruluysa dosya/mikrofon kaydından yerel deşifre (`/api/transcribe`); kurulu değilse motor kapasiteyi sağlık yanıtında açıkça bildirir, sahte metin üretmez.
+- **Eğitimler:** CSV içe aktarma (5 MB / 5.000 satır), veri istatistikleri ve tarayıcıda kNN (k=5) vs baz model deneyi; tekrarlanabilir bölünme (tohum 42).
+- **Sonuçlar:** Sohbet, görsel ve eğitim sonuçları tarayıcıda saklanır; filtreleme, kopyalama, silme ve JSON dışa aktarma.
+- **Kısayollar:** ⌘K/Ctrl+K arama, Esc kapatma; CI her push/PR'da motor testleri ve web derlemesini çalıştırır.
+
+Python yerel motoru standart kütüphane ile `/api/health`, `/api/models`, `/api/chat`, `/api/chat/stream` ve `/api/vision` uç noktalarını sunar. Sohbet akışlı (NDJSON) çalışır, önceki mesajları bağlam olarak gönderir; konuşma geçmişi yalnızca tarayıcının yerel depolamasında saklanır. Metin ve görsel istekleri yalnızca bilgisayarda kurulu Ollama modeline iletilir. Görsel analizi JPEG, PNG ve WebP dosyalarını destekler, dosya başına 10 MB sınırı uygular ve görselleri diske yazmaz. Ollama ya da uygun model kurulu değilse arayüz bunu bildirir; sahte yanıt üretmez. Servis varsayılan olarak yalnızca `127.0.0.1:8765` üzerinde dinler. Model ağırlıkları ve kullanıcı dosyaları Git'e eklenmez.
 
 ## Geliştirme ortamında çalıştırma
 
@@ -48,10 +57,22 @@ npm run build
 
 1. Birleşik arayüz ve gezinme yapısı. **Tamamlandı.**
 2. Yerel çalışma motoru, API sağlık kontrolü ve Ollama model keşfi. **Tamamlandı.**
-3. Ollama üzerinden gerçek yerel metin çıkarımı için sohbet arayüzü. **Bağlantı hazır; bu çalışma ortamında Ollama/model yüklü değilse gerçek çıkarım kullanıcı bilgisayarında çalıştırılır.**
+3. Ollama üzerinden gerçek yerel metin çıkarımı için sohbet arayüzü. **Akışlı yanıt, çok turlu bağlam, durdurma ve tarayıcıda geçmiş saklama tamamlandı; bu çalışma ortamında Ollama/model yüklü değilse gerçek çıkarım kullanıcı bilgisayarında çalıştırılır.**
 4. Ollama görsel modeline yerel görsel gönderme ve analiz sonucu alma. **Arayüz/API hazır; gerçek çalışma için `qwen2.5vl:3b` gibi uyumlu bir model kurulu olmalı.**
-5. Veri seti içe aktarma, eğitim deneyi, ilerleme ve sonuç saklama.
-6. Canlı medya iş akışları, model kayıt defteri ve eklenti sistemi.
+5. Veri seti içe aktarma, eğitim deneyi, ilerleme ve sonuç saklama. **Tamamlandı: tarayıcı kNN deneyi + yerel motorda saf Python MLP eğitimi (`POST /api/train`, kayıp eğrisi, epoch/gizli birim/öğrenme oranı ayarları).**
+6. Canlı medya iş akışları, model kayıt defteri ve eklenti sistemi. **Tamamlandı: canlı kamera karesi analizi, model kayıt defteri (lisans/kaynak/donanım) ve AI Stüdyosu eklenti sistemi (aç/kapat, akış oluşturma, tarayıcıda saklama).**
+
+## Proje yapısı
+
+```text
+engine/          Python yerel motoru (yalnızca standart kütüphane; server.py + training.py MLP) ve testleri
+src/App.jsx      Uygulama kabuğu: gezinme, motor durumu, kısayollar
+src/pages/       Ekranlar (Home, Library, Quick, Chat, Vision, Studio, Live, Training, Outputs, Settings)
+src/components/  Paylaşılan bileşenler (kopyala butonu, sayfa başlığı)
+src/lib/         Sonuç geçmişi gibi tarayıcı deposu yardımcıları
+src/data.jsx     Model kataloğu (kayıt defteri bilgileriyle) ve gezinme verisi
+.github/workflows/  CI (test + build) ve GitHub Pages dağıtımı
+```
 
 ## Tasarım ilkeleri
 

@@ -1,0 +1,23 @@
+import { Activity, ArrowRight, Cpu, Database, Library, LockKeyhole, ShieldCheck, Sparkles, WandSparkles, Zap } from 'lucide-react';
+import { PageHeading } from '../components/ui.jsx';
+import { taskTiles } from '../data.jsx';
+
+export function HomePage({ engine, onNavigate, onQuick, onToast }) {
+  return <>
+    <div className="welcome-row"><div><div className="eyebrow"><Sparkles size={13} /> YEREL AI ÇALIŞMA ALANIN</div><h1>Merhaba, hoş geldin.</h1><p>Bugün hangi fikri denemek istersin?</p></div><button className="button button-secondary" onClick={() => onNavigate('library')}><Library size={16} /> Kütüphaneyi keşfet</button></div>
+    <section className="hero-card">
+      <div className="hero-glow" /><div className="hero-content"><div className="hero-tag"><span className="pulse-dot" /> YENİ BAŞLAYANLAR İÇİN</div><h2>Yapay zekâ ile çalışmaya<br /><span>küçük bir adımla başla.</span></h2><p>Görevini seç; sana uygun modeli ve sonraki adımları birlikte bulalım.</p><button className="button button-primary" onClick={() => onQuick()}><WandSparkles size={16} /> İşlem oluştur <ArrowRight size={15} /></button></div>
+      <div className="hero-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit orbit-three" /><div className="core-glyph"><span /><span /><span /><span /></div><div className="float-chip chip-top"><Sparkles size={14} /> Model seçimi</div><div className="float-chip chip-bottom"><Zap size={14} /> Yerel öncelikli</div></div>
+      <div className="hero-foot"><span><LockKeyhole size={13} /> Verin bilgisayarında kalacak şekilde tasarlanıyor</span><span>Önizleme sürümü <span className="tiny-dot" /></span></div>
+    </section>
+    <div className="section-heading"><div><h2>Ne yapmak istiyorsun?</h2><p>Bir görev seç, uygun araçlarla başlayalım.</p></div><button className="text-button" onClick={() => onNavigate('quick')}>Tüm işlemler <ArrowRight size={14} /></button></div>
+    <div className="task-grid">{taskTiles.map((tile) => { const Icon = tile.icon; return <button className="task-card" key={tile.title} onClick={() => tile.category === 'Eğitim' ? onNavigate('training') : tile.category === 'Metin' ? onNavigate('chat') : tile.category === 'Görüntü' ? onNavigate('vision') : onQuick(tile.category)}><span className={`task-icon ${tile.tone}`}><Icon size={19} /></span><span className="task-card-copy"><b>{tile.title}</b><small>{tile.detail}</small></span><ArrowRight size={15} className="task-arrow" /></button>; })}</div>
+    <div className="section-heading section-heading-spaced"><div><h2>Çalışma alanın</h2><p>Başlamak için yerel motoru bağlaman gerekecek.</p></div></div>
+    <div className="status-grid">
+      <div className="status-card"><div className="status-card-heading"><span className="status-icon lavender"><Cpu size={17} /></span><span className={`status-live ${engine ? 'is-ready' : ''}`}><i /> {engine ? 'HAZIR' : 'MOTOR'}</span></div><h3>Yerel çalıştırıcı</h3><p>{engine ? (engine.ollama?.available ? `${engine.ollama.models.length} model bulundu · ${engine.platform}` : `Servis bağlı · Ollama bekleniyor · ${engine.platform}`) : 'Yerel API kapalı · bilgisayarına bağlanmadı'}</p><button className="inline-link" onClick={() => onNavigate('settings')}>Bağlantı ayrıntılarını gör <ArrowRight size={13} /></button></div>
+      <div className="status-card"><div className="status-card-heading"><span className="status-icon teal"><Database size={17} /></span><span className="subtle-label">HAZIR</span></div><h3>Veri setleri</h3><p>İlk veri setini eklediğinde burada görünecek</p><button className="inline-link" onClick={() => onToast('Veri seti içe aktarma, yerel motor bağlantısından sonra eklenecek.')}>Nasıl çalışır? <ArrowRight size={13} /></button></div>
+      <div className="status-card"><div className="status-card-heading"><span className="status-icon amber"><Activity size={17} /></span><span className="subtle-label">GEÇMİŞ</span></div><h3>Son deneyler</h3><p>Henüz tamamlanmış deney yok</p><button className="inline-link" onClick={() => onNavigate('training')}>Eğitim alanına git <ArrowRight size={13} /></button></div>
+    </div>
+    <div className="bottom-note"><ShieldCheck size={15} /><span><b>Yerel öncelikli.</b> Panel yerel motorun durumunu kontrol eder. Bir model yanıtı için ayrıca Ollama kurulu olmalı ve model bilgisayara indirilmelidir.</span><button onClick={() => onNavigate('settings')}>Teknik notlar</button></div>
+  </>;
+}

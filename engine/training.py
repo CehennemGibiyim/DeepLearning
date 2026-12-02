@@ -1,0 +1,234 @@
+"""Small MLP training using only the Python standard library.
+
+One hidden layer (tanh), full-batch gradient descent. Classification uses
+softmax + cross-entropy, regression a linear output + MSE. Deterministic
+(seeded) so experiments are reproducible.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from typing import Any
+
+MAX_ROWS = 5_000
+MAX_FEATURES = 50
+
+
+def _is_number(value: Any) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return math.isfinite(float(value))
+    if isinstance(value, str) and value.strip() != "":
+        try:
+            return math.isfinite(float(value))
+        except ValueError:
+            return False
+    return False
+
+
+def train_model(payload: dict[str, Any]) -> dict[str, Any]:
+    rows = payload.get("rows")
+    target = payload.get("target")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Eğitim için veri satırları gerekli.")
+    if len(rows) > MAX_ROWS:
+        raise ValueError(f"En fazla {MAX_ROWS} satır destekleniyor.")
+    if not isinstance(target, str) or not target:
+        raise ValueError("Bir hedef sütun seçmelisin.")
+    epochs = payload.get("epochs", 60)
+    hidden = payload.get("hidden_units", 8)
+    lr = payload.get("learning_rate", 0.05)
+    if not isinstance(epochs, int) or not 1 <= epochs <= 300:
+        raise ValueError("Epoch 1-300 arasında olmalı.")
+    if not isinstance(hidden, int) or not 1 <= hidden <= 64:
+        raise ValueError("Gizli birim 1-64 arasında olmalı.")
+    if not isinstance(lr, (int, float)) or not 0.001 <= float(lr) <= 1.0:
+        raise ValueError("Öğrenme oranı 0.001-1.0 arasında olmalı.")
+    lr = float(lr)
+
+    columns = [key for key in rows[0].keys()] if isinstance(rows[0], dict) else []
+    if target not in columns:
+        raise ValueError("Hedef sütun veride bulunamadı.")
+
+    def numeric_column(col: str) -> bool:
+        seen = False
+        for row in rows:
+            value = row.get(col, "") if isinstance(row, dict) else ""
+            if value == "" or value is None:
+                continue
+            if not _is_number(value):
+                return False
+            seen = True
+        return seen
+
+    features = [c for c in columns if c != target and numeric_column(c)][:MAX_FEATURES]
+    if not features:
+        raise ValueError("Hedef dışında en az bir sayısal özellik sütunu gerekli.")
+
+    usable = [
+        row for row in rows
+        if isinstance(row, dict)
+        and row.get(target) not in ("", None)
+        and all(_is_number(row.get(f)) for f in features)
+    ]
+    if len(usable) < 10:
+        raise ValueError("Eğitim için en az 10 eksiksiz satır gerekli.")
+
+    target_values = [row[target] for row in usable]
+    numeric_target = all(_is_number(v) for v in target_values)
+    unique = sorted({str(v) for v in target_values}, key=lambda s: (len(s), s))
+    is_regression = numeric_target and len(unique) > 10
+    task_type = "Regresyon" if is_regression else "Sınıflandırma"
+    if not is_regression and not 2 <= len(unique) <= 20:
+        raise ValueError("Sınıflandırma hedefi 2-20 farklı değer içermeli.")
+
+    rng = random.Random(42)
+    shuffled = usable[:]
+    rng.shuffle(shuffled)
+    split = max(1, int(len(shuffled) * 0.8))
+    train_rows, test_rows = shuffled[:split], shuffled[split:]
+    if not test_rows:
+        test_rows, train_rows = train_rows[-1:], train_rows[:-1]
+
+    # Standardize features from training split
+    means, sds = [], []
+    for f in features:
+        vals = [float(r[f]) for r in train_rows]
+        mean = sum(vals) / len(vals)
+        sd = math.sqrt(sum((v - mean) ** 2 for v in vals) / len(vals)) or 1.0
+        means.append(mean)
+        sds.append(sd)
+
+    def vec(row):
+        return [(float(row[f]) - means[i]) / sds[i] for i, f in enumerate(features)]
+
+    if is_regression:
+        y_mean = sum(float(r[target]) for r in train_rows) / len(train_rows)
+        y_sd = math.sqrt(sum((float(r[target]) - y_mean) ** 2 for r in train_rows) / len(train_rows)) or 1.0
+        labels = None
+        out_dim = 1
+
+        def encode_y(row):
+            return [(float(row[target]) - y_mean) / y_sd]
+    else:
+        labels = unique
+        label_index = {label: i for i, label in enumerate(labels)}
+        out_dim = len(labels)
+
+        def encode_y(row):
+            one = [0.0] * out_dim
+            one[label_index[str(row[target])]] = 1.0
+            return one
+
+    x_train = [vec(r) for r in train_rows]
+    y_train = [encode_y(r) for r in train_rows]
+    x_test = [vec(r) for r in test_rows]
+
+    in_dim = len(features)
+    init = random.Random(7)
+    scale1 = math.sqrt(1.0 / in_dim)
+    scale2 = math.sqrt(1.0 / hidden)
+    w1 = [[init.uniform(-scale1, scale1) for _ in range(hidden)] for _ in range(in_dim)]
+    b1 = [0.0] * hidden
+    w2 = [[init.uniform(-scale2, scale2) for _ in range(out_dim)] for _ in range(hidden)]
+    b2 = [0.0] * out_dim
+
+    def forward(x):
+        h = [math.tanh(b1[j] + sum(x[i] * w1[i][j] for i in range(in_dim))) for j in range(hidden)]
+        raw = [b2[k] + sum(h[j] * w2[j][k] for j in range(hidden)) for k in range(out_dim)]
+        if is_regression:
+            return h, raw, raw
+        peak = max(raw)
+        exps = [math.exp(v - peak) for v in raw]
+        total = sum(exps) or 1.0
+        return h, raw, [e / total for e in exps]
+
+    loss_history: list[float] = []
+    n = len(x_train)
+    for _epoch in range(epochs):
+        gw1 = [[0.0] * hidden for _ in range(in_dim)]
+        gb1 = [0.0] * hidden
+        gw2 = [[0.0] * out_dim for _ in range(hidden)]
+        gb2 = [0.0] * out_dim
+        total_loss = 0.0
+        for x, y in zip(x_train, y_train):
+            h, _raw, out = forward(x)
+            if is_regression:
+                delta = [out[0] - y[0]]
+                total_loss += delta[0] ** 2
+            else:
+                total_loss += -sum(y[k] * math.log(max(out[k], 1e-12)) for k in range(out_dim))
+                delta = [out[k] - y[k] for k in range(out_dim)]
+            dh = [0.0] * hidden
+            for j in range(hidden):
+                for k in range(out_dim):
+                    gw2[j][k] += h[j] * delta[k]
+                    dh[j] += w2[j][k] * delta[k]
+            for k in range(out_dim):
+                gb2[k] += delta[k]
+            for i in range(in_dim):
+                for j in range(hidden):
+                    gw1[i][j] += x[i] * dh[j] * (1 - h[j] ** 2)
+            for j in range(hidden):
+                gb1[j] += dh[j] * (1 - h[j] ** 2)
+        step = lr / n
+        for i in range(in_dim):
+            for j in range(hidden):
+                w1[i][j] -= step * gw1[i][j]
+        for j in range(hidden):
+            b1[j] -= step * gb1[j]
+            for k in range(out_dim):
+                w2[j][k] -= step * gw2[j][k]
+        for k in range(out_dim):
+            b2[k] -= step * gb2[k]
+        loss_history.append(total_loss / n)
+
+    def predict(x):
+        _h, _raw, out = forward(x)
+        if is_regression:
+            return out[0] * y_sd + y_mean
+        return labels[max(range(out_dim), key=lambda k: out[k])]
+
+    if is_regression:
+        actual = [float(r[target]) for r in test_rows]
+        preds = [predict(x) for x in x_test]
+        errs = [a - p for a, p in zip(actual, preds)]
+        rmse = math.sqrt(sum(e * e for e in errs) / len(errs))
+        mae = sum(abs(e) for e in errs) / len(errs)
+        mean_y = sum(actual) / len(actual)
+        ss_tot = sum((a - mean_y) ** 2 for a in actual) or 1.0
+        r2 = 1 - sum(e * e for e in errs) / ss_tot
+        metrics = {"primary": f"RMSE {rmse:.3f}", "detail": f"MAE {mae:.3f} · R² {r2:.3f}", "rmse": rmse, "mae": mae, "r2": r2}
+        baseline_preds = [sum(float(r[target]) for r in train_rows) / len(train_rows)] * len(actual)
+        b_errs = [a - p for a, p in zip(actual, baseline_preds)]
+        baseline = {"primary": f"RMSE {math.sqrt(sum(e * e for e in b_errs) / len(b_errs)):.3f}", "detail": "Ortalama tahmin (baz model)"}
+    else:
+        actual = [str(r[target]) for r in test_rows]
+        preds = [predict(x) for x in x_test]
+        correct = sum(1 for a, p in zip(actual, preds) if a == p)
+        metrics = {"primary": f"Doğruluk {100 * correct / len(actual):.1f}%", "detail": f"{correct}/{len(actual)} test örneği doğru", "accuracy": correct / len(actual)}
+        counts: dict[str, int] = {}
+        for r in train_rows:
+            counts[str(r[target])] = counts.get(str(r[target]), 0) + 1
+        majority = max(counts, key=counts.get)
+        b_correct = sum(1 for a in actual if a == majority)
+        baseline = {"primary": f"Doğruluk {100 * b_correct / len(actual):.1f}%", "detail": f"Çoğunluk sınıfı ({majority}) · baz model"}
+
+    downsampled = loss_history if len(loss_history) <= 100 else [loss_history[int(i * (len(loss_history) - 1) / 99)] for i in range(100)]
+    return {
+        "task_type": task_type,
+        "model": f"MLP ({in_dim}→{hidden}→{out_dim})",
+        "target": target,
+        "features": features,
+        "train_rows": len(train_rows),
+        "test_rows": len(test_rows),
+        "epochs": epochs,
+        "hidden_units": hidden,
+        "learning_rate": lr,
+        "loss_history": [round(v, 6) for v in downsampled],
+        "final_loss": downsampled[-1] if downsampled else None,
+        "metrics": metrics,
+        "baseline": baseline,
+    }

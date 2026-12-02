@@ -13,11 +13,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from typing import Any
 
-VERSION = "0.2.0"
+from training import train_model
+from transcribe import transcribe, whisper_info
+
+VERSION = "0.5.0"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DERINLIK_PORT", "8765"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 MAX_MESSAGE_LENGTH = 8_000
+MAX_HISTORY_MESSAGES = 20
+MAX_HISTORY_CHARS = 32_000
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_REQUEST_BYTES = 15 * 1024 * 1024
 SUPPORTED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
@@ -34,6 +39,18 @@ def _ollama_request(path: str, payload: dict[str, Any] | None = None, timeout: f
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def _ollama_stream_request(path: str, payload: dict[str, Any], timeout: float = 300):
+    """Open a streaming Ollama request; caller iterates newline-delimited JSON."""
+    data = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        f"{OLLAMA_BASE_URL}{path}",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    return urllib.request.urlopen(request, timeout=timeout)
 
 
 def local_models() -> list[dict[str, Any]]:
@@ -77,25 +94,48 @@ def health() -> dict[str, Any]:
             "base_url": OLLAMA_BASE_URL,
             "models": models,
         },
+        "whisper": whisper_info(),
     }
 
 
-def run_chat(model: str, message: str) -> dict[str, Any]:
+def _chat_messages(model: str, message: str, history: Any = None) -> list[dict[str, str]]:
     if not isinstance(model, str) or not model.strip():
         raise ValueError("Bir yerel model seçmelisin.")
     if not isinstance(message, str) or not message.strip():
         raise ValueError("Mesaj boş olamaz.")
     if len(message) > MAX_MESSAGE_LENGTH:
         raise ValueError(f"Mesaj en fazla {MAX_MESSAGE_LENGTH} karakter olabilir.")
+    messages: list[dict[str, str]] = []
+    if history is not None:
+        if not isinstance(history, list):
+            raise ValueError("Sohbet geçmişi bir liste olmalı.")
+        for item in history[-MAX_HISTORY_MESSAGES:]:
+            if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
+                continue
+            content = item.get("content")
+            if isinstance(content, str) and content.strip():
+                messages.append({"role": item["role"], "content": content[:MAX_MESSAGE_LENGTH]})
+    if sum(len(item["content"]) for item in messages) > MAX_HISTORY_CHARS:
+        while messages and sum(len(item["content"]) for item in messages) > MAX_HISTORY_CHARS:
+            messages.pop(0)
+    messages.append({"role": "user", "content": message})
+    return messages
 
+
+def _require_installed(model: str) -> None:
     installed = {item["name"] for item in local_models()}
     if model not in installed:
         raise LookupError("Bu model Ollama üzerinde yüklü değil. Önce modeli yerel olarak indir.")
 
+
+def run_chat(model: str, message: str, history: Any = None) -> dict[str, Any]:
+    messages = _chat_messages(model, message, history)
+    _require_installed(model)
+
     try:
         result = _ollama_request(
             "/api/chat",
-            {"model": model, "messages": [{"role": "user", "content": message}], "stream": False},
+            {"model": model, "messages": messages, "stream": False},
             timeout=300,
         )
     except urllib.error.HTTPError as exc:
@@ -116,6 +156,46 @@ def run_chat(model: str, message: str) -> dict[str, Any]:
         "prompt_tokens": result.get("prompt_eval_count"),
         "completion_tokens": result.get("eval_count"),
     }
+
+
+def stream_chat(model: str, message: str, history: Any = None):
+    """Yield {'type': 'token'|'done', ...} events from a streaming Ollama chat."""
+    messages = _chat_messages(model, message, history)
+    _require_installed(model)
+    try:
+        response = _ollama_stream_request(
+            "/api/chat",
+            {"model": model, "messages": messages, "stream": True},
+            timeout=300,
+        )
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(f"Ollama isteği başarısız oldu ({exc.code}): {detail}") from exc
+    except (OSError, TimeoutError, urllib.error.URLError) as exc:
+        raise ConnectionError("Ollama yanıt vermedi. Yerel Ollama servisini ve modelini kontrol et.") from exc
+
+    with response:
+        for raw_line in response:
+            line = raw_line.decode("utf-8", errors="replace").strip()
+            if not line:
+                continue
+            try:
+                chunk = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            content = (chunk.get("message") or {}).get("content")
+            if isinstance(content, str) and content:
+                yield {"type": "token", "content": content}
+            if chunk.get("done"):
+                yield {
+                    "type": "done",
+                    "model": chunk.get("model", model),
+                    "done": True,
+                    "total_duration_ns": chunk.get("total_duration"),
+                    "prompt_tokens": chunk.get("prompt_eval_count"),
+                    "completion_tokens": chunk.get("eval_count"),
+                }
+                return
 
 
 def run_vision(model: str, prompt: str, image_data: str, mime_type: str) -> dict[str, Any]:
@@ -218,8 +298,38 @@ class RequestHandler(BaseHTTPRequestHandler):
         configured = {item.strip().rstrip("/") for item in os.environ.get("DERINLIK_ALLOWED_ORIGINS", "").split(",") if item.strip()}
         return local_origin or preview_origin or origin.rstrip("/") in configured
 
+    def _stream_chat(self, payload: dict[str, Any]) -> None:
+        try:
+            events = stream_chat(payload.get("model"), payload.get("message"), payload.get("history"))
+            first = next(events, None)
+        except ValueError as exc:
+            self._send_json(400, {"error": str(exc)}); return
+        except LookupError as exc:
+            self._send_json(404, {"error": str(exc)}); return
+        except ConnectionError as exc:
+            self._send_json(503, {"error": str(exc)}); return
+        except RuntimeError as exc:
+            self._send_json(502, {"error": str(exc)}); return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        try:
+            for event in ([first] if first else []) :
+                self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")); self.wfile.flush()
+            for event in events:
+                self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")); self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except (ConnectionError, RuntimeError) as exc:
+            try:
+                self.wfile.write((json.dumps({"type": "error", "error": str(exc)}, ensure_ascii=False) + "\n").encode("utf-8")); self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                return
+
     def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path not in {"/api/chat", "/api/vision"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe"}:
             self._send_json(404, {"error": "Bu API yolu bulunamadı."})
             return
         if not self._origin_is_allowed(self.headers.get("Origin")):
@@ -240,8 +350,15 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 self._send_json(400, {"error": "JSON isteği bir nesne olmalı."})
                 return
-            if self.path == "/api/chat":
-                result = run_chat(payload.get("model"), payload.get("message"))
+            if self.path == "/api/transcribe":
+                result = transcribe(payload)
+            elif self.path == "/api/train":
+                result = train_model(payload)
+            elif self.path == "/api/chat/stream":
+                self._stream_chat(payload)
+                return
+            elif self.path == "/api/chat":
+                result = run_chat(payload.get("model"), payload.get("message"), payload.get("history"))
             else:
                 result = run_vision(payload.get("model"), payload.get("prompt"), payload.get("image"), payload.get("mime_type"))
             self._send_json(200, result)
