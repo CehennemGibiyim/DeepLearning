@@ -313,3 +313,70 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
             **({"y_mean": y_mean, "y_sd": y_sd} if is_regression else {}),
         },
     }
+
+
+MODEL_DIR = None  # set by server via env DERINLIK_MODELS_DIR
+
+
+def _model_path(model_id: str) -> str:
+    import os, re
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", model_id or ""):
+        raise ValueError("Model kimliği harf, rakam, tire veya alt çizgi içermeli (en fazla 64).")
+    base = MODEL_DIR or os.path.join(os.path.expanduser("~"), ".derinlik", "models")
+    return os.path.join(base, f"{model_id}.json")
+
+
+def save_model(model_id: str, weights: dict) -> dict:
+    import os, json as _json
+    if not isinstance(weights, dict) or "w1" not in weights or "features" not in weights:
+        raise ValueError("Kaydedilecek geçerli model ağırlıkları gerekli.")
+    path = _model_path(model_id)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        _json.dump(weights, fh)
+    return {"saved": model_id, "path": path}
+
+
+def list_saved_models() -> list:
+    import os, json as _json
+    base = MODEL_DIR or os.path.join(os.path.expanduser("~"), ".derinlik", "models")
+    out = []
+    if os.path.isdir(base):
+        for name in sorted(os.listdir(base)):
+            if name.endswith(".json"):
+                try:
+                    with open(os.path.join(base, name), encoding="utf-8") as fh:
+                        data = _json.load(fh)
+                    out.append({"id": name[:-5], "features": data.get("features", []), "labels": data.get("labels"), "is_regression": bool(data.get("is_regression"))})
+                except (OSError, ValueError):
+                    continue
+    return out
+
+
+def predict_saved(model_id: str, features_in: dict) -> dict:
+    import json as _json, math as _math
+    path = _model_path(model_id)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            w = _json.load(fh)
+    except FileNotFoundError:
+        raise LookupError("Kayıtlı model bulunamadı.") from None
+    feats = w["features"]
+    missing = [f for f in feats if f not in (features_in or {})]
+    if missing:
+        raise ValueError(f"Eksik özellikler: {', '.join(missing)}")
+    try:
+        x = [(float(features_in[f]) - w["means"][i]) / w["sds"][i] for i, f in enumerate(feats)]
+    except (TypeError, ValueError):
+        raise ValueError("Özellik değerleri sayısal olmalı.") from None
+    hidden = len(w["b1"])
+    h = [_math.tanh(w["b1"][j] + sum(x[i] * w["w1"][i][j] for i in range(len(feats)))) for j in range(hidden)]
+    out_dim = len(w["b2"])
+    raw = [w["b2"][k] + sum(h[j] * w["w2"][j][k] for j in range(hidden)) for k in range(out_dim)]
+    if w.get("is_regression"):
+        return {"model_id": model_id, "prediction": raw[0] * w.get("y_sd", 1) + w.get("y_mean", 0)}
+    peak = max(raw); exps = [_math.exp(v - peak) for v in raw]; total = sum(exps) or 1.0
+    probs = [e / total for e in exps]
+    best = max(range(out_dim), key=lambda k: probs[k])
+    labels = w.get("labels") or []
+    return {"model_id": model_id, "prediction": labels[best] if labels else best, "probabilities": { (labels[k] if labels else str(k)): round(probs[k], 4) for k in range(out_dim) }}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Activity, CircleHelp, Cpu, LockKeyhole, Monitor, ShieldCheck, Trash2 } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 import { privacyPrefs } from '../lib/results.js';
 
 const LOCAL_KEYS = ['derinlik-results-v1', 'derinlik-chat-v1', 'derinlik-chat-model', 'derinlik-workflow-v1', 'derinlik-plugins-v1', 'derinlik-model-suggestions', 'derinlik-privacy', 'derinlik-appearance'];
@@ -18,6 +19,7 @@ export function applyAppearance(prefs = loadAppearance()) {
 }
 
 export function SettingsPage({ engine, onToast }) {
+  const lang = useLang();
   const [tab, setTab] = useState('engine');
   const [privacy, setPrivacy] = useState(privacyPrefs);
   const [appearance, setAppearance] = useState(loadAppearance);
@@ -28,7 +30,7 @@ export function SettingsPage({ engine, onToast }) {
   const clearKeys = (keys, label) => { keys.forEach((k) => { try { localStorage.removeItem(k); } catch { /* yoksay */ } }); setCleared(label); onToast(`${label} temizlendi.`); };
   const storedCount = LOCAL_KEYS.filter((k) => { try { return localStorage.getItem(k); } catch { return false; } }).length;
 
-  return <><PageHeading eyebrow="TERCİHLER" title="Ayarlar" description="Yerel çalışma motoru, gizlilik ve uygulama tercihleri. Tercihler bu tarayıcıda saklanır." />
+  return <><PageHeading eyebrow={lang === 'en' ? 'PREFERENCES' : "TERCİHLER"} title={lang === 'en' ? 'Settings' : "Ayarlar"} description={lang === 'en' ? 'Local engine, privacy and app preferences. Preferences persist in this browser.' : "Yerel çalışma motoru, gizlilik ve uygulama tercihleri. Tercihler bu tarayıcıda saklanır."} />
     <div className="settings-layout"><div className="settings-nav" role="tablist" aria-label="Ayar bölümleri">
       <button className={tab === 'engine' ? 'selected' : ''} onClick={() => setTab('engine')}><Cpu size={16}/> Yerel motor</button>
       <button className={tab === 'privacy' ? 'selected' : ''} onClick={() => setTab('privacy')}><ShieldCheck size={16}/> Gizlilik</button>

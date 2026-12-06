@@ -127,3 +127,5 @@ html[data-theme="light"] .canvas,html[data-theme="light"] .chat-messages,html[da
 html[data-theme="light"] .flow-node,html[data-theme="light"] .flow-block,html[data-theme="light"] .chat-message,html[data-theme="light"] .compare-card,html[data-theme="light"] .metric-grid>div,html[data-theme="light"] .col-stat,html[data-theme="light"] .batch-item{background:#ffffff!important;border-color:#dfe4ef!important}
 html[data-theme="light"] .md-pre{background:#171e2e!important} html[data-theme="light"] .md-pre code{color:#e8eaf0}
 html[data-theme="light"] .toast{background:#ffffff;color:#1d2434;border:1px solid #dfe4ef}
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:50;background:#8667f3;color:#fff;padding:8px 12px;border-radius:7px;font-size:10px}
+.skip-link:focus{left:8px}

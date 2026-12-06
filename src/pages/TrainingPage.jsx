@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BarChart3, CircleHelp, Clock3, Database, FolderOpen, Gauge, LockKeyhole, Plus, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 import { addResult } from '../lib/results.js';
 import { parseCsv } from '../lib/csv.js';
 
@@ -36,7 +37,53 @@ const SAMPLE_CSV = `calisma_saati,devamsizlik,onceki_not,sinav_notu,gecti
 4,2,65,62,0
 8,1,84,88,1`;
 
+
+function SavedModelsPanel({ weights, onToastError }) {
+  const [saved, setSaved] = useState([]);
+  const [selected, setSelected] = useState('');
+  const [modelName, setModelName] = useState('modelim');
+  const [inputs, setInputs] = useState({});
+  const [prediction, setPrediction] = useState(null);
+  const [message, setMessage] = useState('');
+  const refresh = async () => {
+    try { const r = await fetch('/api/saved-models'); const d = await r.json(); setSaved(d.models ?? []); setSelected((cur) => cur || d.models?.[0]?.id || ''); }
+    catch { setSaved([]); }
+  };
+  useEffect(() => { refresh(); }, []);
+  const current = saved.find((m) => m.id === selected);
+  const save = async () => {
+    if (!weights) { setMessage('Önce Yerel motor modunda bir MLP eğit; kaydedilecek ağırlıklar o sonuçtan gelir.'); return; }
+    try {
+      const r = await fetch('/api/models/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_id: modelName.trim(), weights }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Model kaydedilemedi.');
+      setMessage(`${d.saved} kaydedildi.`);
+      refresh();
+    } catch (err) { setMessage(err.message); if (onToastError) onToastError(err.message); }
+  };
+  const predict = async () => {
+    setPrediction(null); setMessage('');
+    try {
+      const features = Object.fromEntries((current?.features ?? []).map((f) => [f, Number(inputs[f])]));
+      const r = await fetch('/api/predict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_id: selected, features }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Tahmin yapılamadı.');
+      setPrediction(d);
+      addResult({ type: 'training', model: `Kayıtlı model: ${selected}`, prompt: JSON.stringify(features), content: `Tahmin: ${d.prediction}${d.probabilities ? ' · ' + Object.entries(d.probabilities).map(([k, v]) => `${k}: %${Math.round(v * 100)}`).join(', ') : ''}` });
+    } catch (err) { setMessage(err.message); }
+  };
+  return <section className="analysis-panel"><div className="vision-panel-heading"><div><b>Kayıtlı modeller ve tahmin</b><small>Motor, modelleri ~/.derinlik/models altında saklar (DERINLIK_MODELS_DIR ile değişir)</small></div><button type="button" className="refresh-models" onClick={refresh}>Yenile</button></div>
+    <div className="suggest-grid"><input aria-label="Model adı" value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Model adı (örn. sinav-modeli)" /><button type="button" className="button button-primary small-button" onClick={save} disabled={!weights}>Son eğitimi kaydet</button>
+    <select aria-label="Kayıtlı model" className="vision-model-select" value={selected} onChange={(e) => { setSelected(e.target.value); setPrediction(null); }}><option value="">Kayıtlı model seç</option>{saved.map((m) => <option key={m.id} value={m.id}>{m.id} ({m.is_regression ? 'regresyon' : 'sınıflandırma'})</option>)}</select></div>
+    {current && <div className="suggest-grid" style={{ marginTop: 9 }}>{current.features.map((f) => <label key={f}><span>{f.toUpperCase()}</span><input type="number" step="any" aria-label={f} value={inputs[f] ?? ''} onChange={(e) => setInputs({ ...inputs, [f]: e.target.value })} /></label>)}<button type="button" className="button button-primary small-button" onClick={predict}>Tahmin yap</button></div>}
+    {prediction && <p className="result-note" role="status">Tahmin: <b>{String(prediction.prediction)}</b>{prediction.probabilities ? ` · ${Object.entries(prediction.probabilities).map(([k, v]) => `${k}: %${Math.round(v * 100)}`).join(' · ')}` : ''} · Sonuçlar'a kaydedildi</p>}
+    {message && <p className="result-note">{message}</p>}
+    {!saved.length && <p className="result-note">Henüz kayıtlı model yok. Yerel motorda eğitim yapıp "Son eğitimi kaydet"e bas.</p>}
+  </section>;
+}
+
 export function TrainingPage({ onQuick }) {
+  const lang = useLang();
   const [fileName, setFileName] = useState('');
   const [data, setData] = useState([]);
   const [target, setTarget] = useState('');
@@ -220,7 +267,7 @@ export function TrainingPage({ onQuick }) {
     addResult({ type: 'training', model: 'Zaman serisi (trend + hareketli ortalama)', prompt: `${fileName || 'veri'} · sütun: ${col} · 5 adım`, content: out.text, fileName: fileName || 'veri' });
   };
 
-  return <><PageHeading eyebrow="EĞİTİM VE DENEYLER" title="Eğitim alanı" description="CSV veri setini tarayıcında aç, istatistikleri gör ve basit bir kNN deneyi çalıştır. Veri tarayıcıdan çıkmaz." action={<button className="button button-primary" onClick={() => onQuick('Eğitim')}><Plus size={16} /> Eğitim tasarla</button>} />
+  return <><PageHeading eyebrow={lang === 'en' ? 'TRAINING & EXPERIMENTS' : "EĞİTİM VE DENEYLER"} title={lang === 'en' ? 'Training area' : "Eğitim alanı"} description={lang === 'en' ? 'Open a CSV in your browser, inspect stats and run experiments. Data never leaves the browser unless you choose the local engine.' : "CSV veri setini tarayıcında aç, istatistikleri gör ve basit bir kNN deneyi çalıştır. Veri tarayıcıdan çıkmaz."} action={<button className="button button-primary" onClick={() => onQuick('Eğitim')}><Plus size={16} /> Eğitim tasarla</button>} />
     <div className="training-layout"><section className="vision-input-panel"><div className="vision-panel-heading"><div><b>Veri seti</b><small>CSV içe aktarma (en fazla 5 MB / 5.000 satır)</small></div><span className="privacy-mini"><LockKeyhole size={12}/> Yerel</span></div>
       <label className="image-drop"><input type="file" accept=".csv,text/csv" onChange={chooseFile} /><span className="drop-content"><span className="drop-icon"><Database size={22}/></span><b>{fileName || 'CSV dosyası seç'}</b><small>Başlık satırı içeren .csv</small><span className="button button-secondary small-button"><FolderOpen size={14}/> Bilgisayardan seç</span></span></label>
       <button type="button" className="button button-secondary vision-submit" onClick={() => loadText(SAMPLE_CSV, 'ornek-sinav.csv')}><Sparkles size={15}/> Örnek veri setiyle dene (30 satır)</button>
@@ -242,6 +289,7 @@ export function TrainingPage({ onQuick }) {
       </>}
     </section></div>
     {data.length > 0 && <section className="analysis-panel"><div className="vision-panel-heading"><div><b>Ek öğrenme araçları</b><small>Kümeleme · anomali · zaman serisi (tarayıcıda)</small></div></div><div className="suggest-grid"><label><span>KÜME SAYISI (K)</span><input type="number" min="2" max="6" value={clusterK} onChange={(e) => setClusterK(e.target.value)} aria-label="Küme sayısı" /></label><button type="button" className="button button-secondary" onClick={runClustering}>Kümelemeyi çalıştır (k-means)</button><button type="button" className="button button-secondary" onClick={runAnomaly}>Anomali tespit et (z-skoru)</button><button type="button" className="button button-secondary" onClick={runForecast}>Zaman serisi tahmini (5 adım)</button></div><small className="result-note">Sayısal sütunlar kullanılır; hedef seçiliyse anomali/zaman serisi hedef sütunda, değilse ilk sayısal sütunda çalışır.</small>{extra && <div className="vision-answer analysis-result"><div className="answer-model"><span className="model-icon teal"><BarChart3 size={16}/></span><span><b>{extra.kind}</b><small>Sonuçlar'a kaydedildi</small></span><span className="answer-copy"><CopyButton text={extra.text} /></span></div><p>{extra.text}</p>{extra.forecast && <svg viewBox="0 0 300 70" className="forecast-chart" role="img" aria-label="Zaman serisi grafiği" preserveAspectRatio="none"><polyline fill="none" stroke="#77b5f3" strokeWidth="2" points={[...extra.series.slice(-20), ...extra.forecast].map((v, i, arr) => `${(i / (arr.length - 1)) * 300},${66 - ((v - Math.min(...arr)) / ((Math.max(...arr) - Math.min(...arr)) || 1)) * 60}`).join(' ')} /></svg>}</div>}</section>}
+    <SavedModelsPanel weights={result?.weights} />
     <div className="info-strip"><div><Gauge size={17}/><span><b>Kaynak farkındalığı</b><small>Deney tarayıcıda çalışır; büyük verilerde (5.000+ satır) yerel motor gerekir.</small></span></div><div><Clock3 size={17}/><span><b>Tekrarlanabilir deneyler</b><small>Sabit tohum (42) ve aynı bölünme ile sonuçlar tekrar üretilebilir; deney Sonuçlar'a kaydedilir.</small></span></div></div>
   </>;
 }

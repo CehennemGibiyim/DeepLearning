@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {  BarChart3, FileImage, FolderOpen, LockKeyhole, MessageSquareText, Trash2, AudioLines, Search } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 import { RESULTS_KEY, readResults, formatDate } from '../lib/results.js';
 
 export function OutputsPage({ onNavigate }) {
+  const lang = useLang();
   const [items, setItems] = useState(readResults);
   const [filter, setFilter] = useState('all');
   const [expanded, setExpanded] = useState('');
@@ -20,7 +22,7 @@ export function OutputsPage({ onNavigate }) {
     link.href = url; link.download = 'derinlik-sonuclar.json'; link.click();
     URL.revokeObjectURL(url);
   };
-  return <><PageHeading eyebrow="ÇIKTILAR" title="Sonuçların" description="Tamamlanan sohbet ve görsel analiz sonuçları yalnızca bu tarayıcıda saklanır." action={items.length ? <span className="button-row"><button className="button button-secondary" onClick={exportJson}><FolderOpen size={15}/> JSON dışa aktar</button><button className="button button-secondary" onClick={clearAll}><Trash2 size={15}/> Tümünü temizle</button></span> : undefined} />
+  return <><PageHeading eyebrow={lang === 'en' ? 'OUTPUTS' : "ÇIKTILAR"} title={lang === 'en' ? 'Your results' : "Sonuçların"} description={lang === 'en' ? 'Completed chat, vision, training and audio results stored only in this browser.' : "Tamamlanan sohbet ve görsel analiz sonuçları yalnızca bu tarayıcıda saklanır."} action={items.length ? <span className="button-row"><button className="button button-secondary" onClick={exportJson}><FolderOpen size={15}/> JSON dışa aktar</button><button className="button button-secondary" onClick={clearAll}><Trash2 size={15}/> Tümünü temizle</button></span> : undefined} />
     {!items.length ? <><div className="empty-state-card output-empty"><div className="empty-illustration"><FolderOpen size={25}/></div><h2>Henüz kaydedilmiş sonuç yok</h2><p>Bir sohbet yanıtı veya görsel analiz tamamlandığında sonuçlar burada listelenecek.</p><span className="button-row"><button className="button button-primary" onClick={() => onNavigate('chat')}><MessageSquareText size={15}/> Sohbeti aç</button><button className="button button-secondary" onClick={() => onNavigate('vision')}><FileImage size={15}/> Görüntü analizi aç</button></span></div><div className="output-footnote"><LockKeyhole size={14}/> Çıktılar varsayılan olarak bilgisayarında (tarayıcı deposunda) saklanır; sunucuya gönderilmez.</div></> : <>
     <label className="search-box results-search"><Search size={16} /><input type="search" aria-label="Sonuçlarda ara" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sonuçlarda ara..." /></label>
     <div className="filter-tabs" role="group" aria-label="Sonuç türü">{[['all', 'Tümü'], ['chat', 'Sohbet'], ['vision', 'Görsel'], ['training', 'Eğitim'], ['audio', 'Ses']].map(([id, label]) => <button key={id} className={filter === id ? 'selected' : ''} onClick={() => setFilter(id)}>{label}{id === 'all' && <span>{items.length}</span>}</button>)}</div>

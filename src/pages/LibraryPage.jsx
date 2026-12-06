@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { ArrowRight, Cpu, ListFilter, MessageSquareText, MoreHorizontal, Plus, Search, ShieldCheck, Video } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 
 export function LibraryPage({ query, setQuery, category, setCategory, models: visibleModels, installedModels, onNavigate, onToast }) {
+  const lang = useLang();
   const [expandedModel, setExpandedModel] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState('name');
@@ -52,7 +54,7 @@ export function LibraryPage({ query, setQuery, category, setCategory, models: vi
     onToast('Model önerin bu tarayıcıya kaydedildi.');
   };
   const categories = ['Tümü', 'Metin', 'Görüntü', 'Ses', 'Video', 'Veri'];
-  return <><PageHeading eyebrow="KEŞFET" title="Model kütüphanesi" description="Görevine uygun açık kaynak modelleri ve işlem şablonlarını bul." action={<button className="button button-primary" onClick={() => setShowSuggest(!showSuggest)}><Plus size={16} /> Model öner</button>} />
+  return <><PageHeading eyebrow={lang === 'en' ? 'MODEL LIBRARY' : "KEŞFET"} title={lang === 'en' ? 'Model library' : "Model kütüphanesi"} description={lang === 'en' ? 'Find open models and task templates for your work.' : "Görevine uygun açık kaynak modelleri ve işlem şablonlarını bul."} action={<button className="button button-primary" onClick={() => setShowSuggest(!showSuggest)}><Plus size={16} /> Model öner</button>} />
     <div className="library-toolbar"><label className="search-box"><Search size={16} /><input id="library-search" type="search" aria-label="Model ara" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Model, görev veya sağlayıcı ara... (⌘K)" /><kbd aria-hidden="true">⌘ K</kbd></label><button className="button button-secondary filter-button" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><ListFilter size={15} /> Filtreler</button></div>
     {showSuggest && <div className="suggest-panel"><b>Model önerisi</b><span>Önerin yalnızca bu tarayıcıya kaydedilir; kataloga eklenmeden önce lisans ve kaynak doğrulaması gerekir.</span><div className="suggest-grid"><input aria-label="Model adı" placeholder="Model adı (örn. Llama 3.2)" value={suggestion.name} onChange={(e) => setSuggestion({ ...suggestion, name: e.target.value })} /><input aria-label="Görev" placeholder="Görev (örn. Sohbet)" value={suggestion.task} onChange={(e) => setSuggestion({ ...suggestion, task: e.target.value })} /><input aria-label="Lisans" placeholder="Lisans (örn. Apache-2.0)" value={suggestion.license} onChange={(e) => setSuggestion({ ...suggestion, license: e.target.value })} /><button className="button button-primary" onClick={saveSuggestion}>Öneriyi kaydet</button></div>{suggestions.length > 0 && <small>Kaydedilen öneriler: {suggestions.map((s) => s.name).join(', ')}</small>}</div>}
     {showFilters && <div className="suggest-panel"><b>Filtrele ve sırala</b><div className="suggest-grid"><label><span>SIRALAMA</span><select className="vision-model-select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}><option value="name">Ada göre (A-Z)</option><option value="category">Kategoriye göre</option></select></label><label><span>LİSANS</span><select className="vision-model-select" value={licenseFilter} onChange={(e) => setLicenseFilter(e.target.value)}><option value="all">Tümü</option><option value="permissive">İzin verici (MIT/Apache/BSD)</option><option value="copyleft">Copyleft (AGPL)</option><option value="template">Şablonlar</option></select></label></div></div>}

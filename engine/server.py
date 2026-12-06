@@ -13,10 +13,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from typing import Any
 
-from training import train_model
+from training import train_model, save_model, list_saved_models, predict_saved
+import training as _training
+_training.MODEL_DIR = os.environ.get("DERINLIK_MODELS_DIR") or None
 from transcribe import transcribe, whisper_info
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DERINLIK_PORT", "8765"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -390,6 +392,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         if self.path == "/api/health":
             self._send_json(200, health())
             return
+        if self.path == "/api/saved-models":
+            self._send_json(200, {"models": list_saved_models()})
+            return
         if self.path == "/api/models":
             models = local_models()
             self._send_json(200, {"models": models, "provider_available": bool(models) or self._ollama_is_available()})
@@ -498,7 +503,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
 
     def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete", "/api/vision/stream"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete", "/api/vision/stream", "/api/models/save", "/api/predict"}:
             self._send_json(404, {"error": "Bu API yolu bulunamadı."})
             return
         if not self._origin_is_allowed(self.headers.get("Origin")):
@@ -519,13 +524,17 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 self._send_json(400, {"error": "JSON isteği bir nesne olmalı."})
                 return
-            if self.path == "/api/vision/stream":
+            if self.path == "/api/models/save":
+                result = save_model(payload.get("model_id"), payload.get("weights"))
+            elif self.path == "/api/predict":
+                result = predict_saved(payload.get("model_id"), payload.get("features") or {})
+            elif self.path == "/api/vision/stream":
                 self._stream_vision(payload)
                 return
-            if self.path == "/api/pull":
+            elif self.path == "/api/pull":
                 self._stream_pull(payload)
                 return
-            if self.path == "/api/models/delete":
+            elif self.path == "/api/models/delete":
                 result = delete_model(payload.get("name"))
             elif self.path == "/api/transcribe":
                 result = transcribe(payload)
