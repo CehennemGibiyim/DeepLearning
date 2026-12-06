@@ -84,13 +84,18 @@ export function VisionPage({ engine }) {
         : prompt.trim();
     setBusy(true);
     try {
-      const response = await fetch('/api/vision', {
+      const response = await fetch('/api/vision/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: selectedModel, prompt: effectivePrompt, image: imageData, mime_type: file.type }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Görsel analizi tamamlanamadı.');
+      if (!response.ok) { let msg = 'Görsel analizi tamamlanamadı.'; try { msg = (await response.json()).error || msg; } catch { /* yoksay */ } throw new Error(msg); }
+      if (!response.body) throw new Error('Akış yanıtı alınamadı.');
+      const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = ''; let streamed = ''; let data = { content: '' };
+      const handleLine = (line) => { if (!line.trim()) return; let ev; try { ev = JSON.parse(line); } catch { return; } if (ev.type === 'token') { streamed += ev.content || ''; setAnswer(streamed); } else if (ev.type === 'done') { data = { ...ev, content: streamed }; } else if (ev.type === 'error') { throw new Error(ev.error || 'Akış hatası'); } };
+      for (;;) { const { done, value } = await reader.read(); if (done) break; buffer += decoder.decode(value, { stream: true }); const lines = buffer.split('\n'); buffer = lines.pop() ?? ''; lines.forEach(handleLine); }
+      if (buffer.trim()) handleLine(buffer);
+      data = { ...data, content: streamed };
       setAnswer(data.content); setMeta({ model: data.model, tokens: data.completion_tokens, promptTokens: data.prompt_tokens, durationNs: data.total_duration_ns });
       if (visionMode !== 'analyze') {
         try {

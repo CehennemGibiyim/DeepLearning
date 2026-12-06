@@ -151,3 +151,18 @@ class ModelManagementTests(unittest.TestCase):
         self.assertIn("cross_validation", result)
         self.assertEqual(len(result["cross_validation"]["folds"]), 5)
         self.assertIn("w1", result["model_weights"])
+
+
+class VisionStreamTests(unittest.TestCase):
+    def test_stream_vision_tokens(self):
+        import base64 as b64
+        image = b64.b64encode(b"\x89PNG\r\n\x1a\nfixture").decode()
+        lines = [b'{"model":"v","message":{"content":"bir "},"done":false}\n', b'{"model":"v","message":{"content":"kedi"},"done":true,"eval_count":3}\n']
+        class FakeResponse:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def __iter__(self): return iter(lines)
+        with patch.object(server, "local_models", return_value=[{"name": "v"}]), patch.object(server, "_ollama_stream_request", return_value=FakeResponse()):
+            events = list(server.stream_vision("v", "ne var?", image, "image/png"))
+        self.assertEqual("".join(e.get("content", "") for e in events), "bir kedi")
+        self.assertEqual(events[-1]["type"], "done")

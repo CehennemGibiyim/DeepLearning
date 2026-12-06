@@ -43,3 +43,14 @@ class TrainingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImportanceTests(unittest.TestCase):
+    def test_feature_importance_present(self):
+        rows = []
+        for i in range(20):
+            rows.append({"onemli": 9, "gurultu": i % 3, "sinif": "evet"})
+            rows.append({"onemli": 0, "gurultu": i % 3, "sinif": "hayir"})
+        result = training.train_model({"rows": rows, "target": "sinif", "epochs": 10, "hidden_units": 4})
+        self.assertTrue(result["feature_importance"])
+        self.assertEqual(result["feature_importance"][0]["feature"], "onemli")

@@ -84,10 +84,13 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
     if not is_regression and not 2 <= len(unique) <= 20:
         raise ValueError("Sınıflandırma hedefi 2-20 farklı değer içermeli.")
 
+    test_size = payload.get("test_size", 0.2)
+    if not isinstance(test_size, (int, float)) or not 0.1 <= float(test_size) <= 0.5:
+        raise ValueError("Test oranı 0.1-0.5 arasında olmalı.")
     rng = random.Random(42)
     shuffled = usable[:]
     rng.shuffle(shuffled)
-    split = max(1, int(len(shuffled) * 0.8))
+    split = max(1, int(len(shuffled) * (1 - float(test_size))))
     train_rows, test_rows = shuffled[:split], shuffled[split:]
     if not test_rows:
         test_rows, train_rows = train_rows[-1:], train_rows[:-1]
@@ -217,6 +220,34 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
         b_correct = sum(1 for a in actual if a == majority)
         baseline = {"primary": f"Doğruluk {100 * b_correct / len(actual):.1f}%", "detail": f"Çoğunluk sınıfı ({majority}) · baz model"}
 
+    # Permutation importance on the test split (drop in metric when shuffled)
+    importance = []
+    try:
+        rng_imp = random.Random(99)
+        if is_regression:
+            base_err = math.sqrt(sum((float(r[target]) - predict(vec(r))) ** 2 for r in test_rows) / len(test_rows))
+            for fi, fname in enumerate(features):
+                vals = [r[fname] for r in test_rows]
+                shuffled_vals = vals[:]; rng_imp.shuffle(shuffled_vals)
+                errs = []
+                for row, sv in zip(test_rows, shuffled_vals):
+                    mod = dict(row); mod[fname] = sv
+                    errs.append((float(row[target]) - predict(vec(mod))) ** 2)
+                importance.append({"feature": fname, "importance": round(math.sqrt(sum(errs) / len(errs)) - base_err, 4)})
+        else:
+            base_acc = sum(1 for r in test_rows if predict(vec(r)) == str(r[target])) / len(test_rows)
+            for fi, fname in enumerate(features):
+                vals = [r[fname] for r in test_rows]
+                shuffled_vals = vals[:]; rng_imp.shuffle(shuffled_vals)
+                acc = 0
+                for row, sv in zip(test_rows, shuffled_vals):
+                    mod = dict(row); mod[fname] = sv
+                    if predict(vec(mod)) == str(row[target]): acc += 1
+                importance.append({"feature": fname, "importance": round(base_acc - acc / len(test_rows), 4)})
+        importance.sort(key=lambda x: x["importance"], reverse=True)
+    except Exception:
+        importance = []
+
     downsampled = loss_history if len(loss_history) <= 100 else [loss_history[int(i * (len(loss_history) - 1) / 99)] for i in range(100)]
 
     # 5-fold cross-validation with the browser-side kNN as a reference score
@@ -270,6 +301,11 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
         "baseline": baseline,
         **({"confusion": {"labels": labels, "matrix": matrix}} if not is_regression else {}),
         **({"cross_validation": cv_summary} if cv_summary else {}),
+        "test_predictions": [
+            {"actual": (float(r[target]) if is_regression else str(r[target])), "predicted": (predict(vec(r)) if is_regression else str(predict(vec(r))))}
+            for r in test_rows
+        ],
+        "feature_importance": importance,
         "model_weights": {
             "features": features, "means": means, "sds": sds,
             "hidden_units": hidden, "w1": w1, "b1": b1, "w2": w2, "b2": b2,
