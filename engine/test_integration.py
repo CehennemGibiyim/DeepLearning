@@ -58,7 +58,9 @@ class EngineHttpTests(unittest.TestCase):
         cls.ollama = HTTPServer(("127.0.0.1", OLLAMA_PORT), FakeOllama)
         cls.thread = threading.Thread(target=cls.ollama.serve_forever, daemon=True)
         cls.thread.start()
-        env = {**os.environ, "DERINLIK_PORT": str(ENGINE_PORT), "OLLAMA_BASE_URL": f"http://127.0.0.1:{OLLAMA_PORT}"}
+        import tempfile
+        cls.models_dir = tempfile.mkdtemp(prefix="derinlik-it-")
+        env = {**os.environ, "DERINLIK_PORT": str(ENGINE_PORT), "OLLAMA_BASE_URL": f"http://127.0.0.1:{OLLAMA_PORT}", "DERINLIK_MODELS_DIR": cls.models_dir}
         cls.proc = subprocess.Popen([sys.executable, "server.py"], cwd=os.path.dirname(os.path.abspath(__file__)), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         cls.health = wait_health()
 
@@ -98,6 +100,20 @@ class EngineHttpTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             urllib.request.urlopen(req, timeout=5)
         self.assertEqual(ctx.exception.code, 403)
+
+
+    def test_train_save_predict_roundtrip(self):
+        rows = []
+        for i in range(20):
+            rows.append({"onemli": 9, "gurultu": i % 3, "sinif": "evet"})
+            rows.append({"onemli": 0, "gurultu": i % 3, "sinif": "hayir"})
+        status, trained = self.post("/api/train", {"rows": rows, "target": "sinif", "epochs": 10, "hidden_units": 4})
+        self.assertEqual(status, 200)
+        status, saved = self.post("/api/models/save", {"model_id": "it-model", "weights": trained["model_weights"]})
+        self.assertEqual(status, 200, saved)
+        status, pred = self.post("/api/predict", {"model_id": "it-model", "features": {"onemli": 9, "gurultu": 1}})
+        self.assertEqual(status, 200, pred)
+        self.assertEqual(pred["prediction"], "evet")
 
 
 if __name__ == "__main__":

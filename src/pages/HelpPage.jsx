@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 
 const GUIDES = [
   { title: 'Başlangıç: yerel motoru çalıştırma', body: 'Proje klasöründe iki terminal aç: (1) python engine/server.py  (2) npm run dev. Arayüz http://localhost:5173 adresinde açılır. Gerçek model yanıtları için Ollama kurulu olmalı ve bir model indirilmelidir: ollama pull qwen2.5:0.5b (metin) ve ollama pull qwen2.5vl:3b (görsel). Ses için: pip install openai-whisper. Motor yalnızca 127.0.0.1 üzerinde dinler.', command: 'python engine/server.py' },
@@ -12,8 +13,9 @@ const GUIDES = [
 ];
 
 export function HelpPage() {
+  const lang = useLang();
   const [open, setOpen] = useState(0);
-  return <><PageHeading eyebrow="DESTEK" title="Yardım ve rehberler" description="Kurulum, kullanım ve sorun giderme rehberleri. Her şey yerel çalışır; verin bilgisayarında kalır." />
+  return <><PageHeading eyebrow={lang === 'en' ? 'SUPPORT' : "DESTEK"} title={lang === 'en' ? 'Help and guides' : "Yardım ve rehberler"} description={lang === 'en' ? 'Setup, usage and troubleshooting guides. Everything runs locally.' : "Kurulum, kullanım ve sorun giderme rehberleri. Her şey yerel çalışır; verin bilgisayarında kalır."} />
     <div className="help-list">{GUIDES.map((guide, i) => <article className="result-card" key={guide.title}><button type="button" className="help-toggle" aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}><b>{guide.title}</b><ChevronDown size={16} className={open === i ? 'rotated' : ''} /></button>{open === i && <><p className="result-content">{guide.body}</p>{guide.command && <span className="registry-install"><code>{guide.command}</code><CopyButton text={guide.command} label="Kopyala" /></span>}</>}</article>)}</div>
   </>;
 }

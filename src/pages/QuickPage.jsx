@@ -1,8 +1,10 @@
 import { ArrowLeft, ArrowRight, Check, Cpu, FolderOpen, HardDrive, ShieldCheck, Sparkles, Video, Zap } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 import { taskTiles } from '../data.jsx';
 
 export function QuickPage({ task, setTask, step, setStep, onToast, engine, onNavigate }) {
+  const lang = useLang();
   const steps = ['Görev', 'Veri', 'Model', 'Kontrol'];
   const installed = engine?.ollama?.models ?? [];
   const visionModels = installed.filter((model) => /vision|llava|qwen.*vl|gemma3|minicpm.?v|moondream/i.test(`${model.name} ${model.family ?? ''}`));
@@ -15,7 +17,7 @@ export function QuickPage({ task, setTask, step, setStep, onToast, engine, onNav
     : task === 'Ses' ? 'Ses görevinde dosyayı veya mikrofon kaydını Ses İşleme ekranında metne çevireceksin (Whisper gerekli).' : task === 'Video' ? 'Video görevinde Canlı Medya ekranında kamera karesi yakalayıp analiz edeceksin.'
     : 'Önce bir görev seç.';
   const goRoute = () => { if (route) onNavigate(route); else onToast('Bu görev türü için yerel araç henüz hazır değil.'); };
-  return <><PageHeading eyebrow="HIZLI İŞLEM" title="Yeni bir çalışma oluştur" description="Görevini seç; sihirbaz seni doğru yerel araca ve kurulu modellerine götürür." />
+  return <><PageHeading eyebrow={lang === 'en' ? 'QUICK TASK' : "HIZLI İŞLEM"} title={lang === 'en' ? 'Create a new workflow' : "Yeni bir çalışma oluştur"} description={lang === 'en' ? 'Pick a task; the wizard takes you to the right local tool and your installed models.' : "Görevini seç; sihirbaz seni doğru yerel araca ve kurulu modellerine götürür."} />
     <div className="wizard-card"><div className="wizard-progress">{steps.map((label, index) => <div className={`wizard-step ${step === index + 1 ? 'current' : ''} ${step > index + 1 ? 'done' : ''}`} key={label}><span>{step > index + 1 ? <Check size={14} /> : index + 1}</span><small>{label}</small>{index < steps.length - 1 && <i />}</div>)}</div>
       {step === 1 && <div className="wizard-body"><div className="wizard-title"><div className="eyebrow">ADIM 1 / 4</div><h2>Hangi görev üzerinde çalışacağız?</h2><p>Seçimine göre sonraki adımları sana göre düzenleyeceğiz.</p></div><div className="wizard-options">{taskTiles.map((tile) => { const Icon = tile.icon; return <button key={tile.category} className={`wizard-option ${task === tile.category ? 'chosen' : ''}`} onClick={() => setTask(tile.category)}><span className={`task-icon ${tile.tone}`}><Icon size={19} /></span><span><b>{tile.title}</b><small>{tile.detail}</small></span><span className="radio-dot" /></button>; })}</div></div>}
       {step === 2 && <div className="wizard-body"><div className="wizard-title"><div className="eyebrow">ADIM 2 / 4</div><h2>Verini nasıl ekleyeceksin?</h2><p>{dataHint}</p></div><div className="dropzone"><span className="drop-icon"><HardDrive size={21} /></span><b>{task || 'Görev'} için veri</b><span>{dataHint}</span>{route ? <button className="button button-secondary" onClick={goRoute}><FolderOpen size={15} /> Veriyi ilgili araçta ekle</button> : <button className="button button-secondary" onClick={() => onToast('Bu görev türü için veri aracı henüz hazır değil; hiçbir dosyan okunmaz.')}><FolderOpen size={15} /> Henüz hazır değil</button>}</div></div>}

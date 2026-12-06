@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, BarChart3, Blocks, Database, FileImage, MessageSquareText, Plus, Sparkles, Trash2, Video, Zap } from 'lucide-react';
 import { PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 import { pluginCatalog } from '../data.jsx';
 import { readResults } from '../lib/results.js';
 
@@ -18,6 +19,7 @@ function loadDisabled() {
 }
 
 export function StudioPage({ onToast, onNavigate }) {
+  const lang = useLang();
   const [flow, setFlow] = useState(loadWorkflow);
   const [disabled, setDisabled] = useState(loadDisabled);
   const [doneSteps, setDoneSteps] = useState(() => { try { return JSON.parse(localStorage.getItem('derinlik-workflow-done') || '[]'); } catch { return []; } });
@@ -51,7 +53,7 @@ export function StudioPage({ onToast, onNavigate }) {
     else onToast('Akışta açılabilir bir araç bloğu yok. Önce bir blok ekle.');
   };
 
-  return <><PageHeading eyebrow="GELİŞMİŞ ÇALIŞMA ALANI" title="AI Stüdyosu" description="Eklenti bloklarından bir iş akışı kur; bloklar gerçek araçları açar. Akışın ve eklenti seçimlerin bu tarayıcıda saklanır." action={<button className="button button-primary" onClick={runFlow}><Zap size={16} /> Akışı çalıştır</button>} />
+  return <><PageHeading eyebrow={lang === 'en' ? 'ADVANCED WORKSPACE' : "GELİŞMİŞ ÇALIŞMA ALANI"} title={lang === 'en' ? 'AI Studio' : "AI Stüdyosu"} description={lang === 'en' ? 'Build a workflow from plugin blocks; blocks open the real tools. Flow and plugin choices persist in this browser.' : "Eklenti bloklarından bir iş akışı kur; bloklar gerçek araçları açar. Akışın ve eklenti seçimlerin bu tarayıcıda saklanır."} action={<button className="button button-primary" onClick={runFlow}><Zap size={16} /> Akışı çalıştır</button>} />
     <div className="studio-layout"><aside className="node-palette"><div className="panel-label">EKLENTİ BLOKLARI</div><p>Aktif eklentilerden akışa blok ekle</p>
       {enabledPlugins.map((plugin) => { const Icon = plugin.icon; return <button key={plugin.id} onClick={() => addBlock(plugin.id)}><Icon size={16} />{plugin.label}<Plus size={14} /></button>; })}
       <div className="panel-label plugin-heading">EKLENTİLER</div>

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, CircleHelp, FileAudio, FolderOpen, LockKeyhole, Mic, ShieldCheck, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 import { addResult } from '../lib/results.js';
 
 const ACCEPTED = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp3', 'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a'];
 
 export function AudioPage({ engine }) {
+  const lang = useLang();
   const [file, setFile] = useState(null);
   const [audioData, setAudioData] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
@@ -92,7 +94,7 @@ export function AudioPage({ engine }) {
     finally { setBusy(false); }
   };
 
-  return <><PageHeading eyebrow="YEREL SES İŞLEME" title="Ses → Metin" description="Ses dosyanı veya mikrofon kaydını, bilgisayarındaki Whisper ile metne çevir. Whisper kurulu değilse motor bunu açıkça bildirir." action={<span className={`runtime-badge ${whisper?.available ? 'runtime-on' : ''}`}><i />{whisper ? (whisper.available ? `Whisper hazır (${whisper.model})` : 'Whisper kurulu değil') : 'Motor bekleniyor'}</span>} />
+  return <><PageHeading eyebrow={lang === 'en' ? 'LOCAL AUDIO' : "YEREL SES İŞLEME"} title={lang === 'en' ? 'Speech to text' : "Ses → Metin"} description={lang === 'en' ? 'Turn audio files or mic recordings into text with Whisper on your computer.' : "Ses dosyanı veya mikrofon kaydını, bilgisayarındaki Whisper ile metne çevir. Whisper kurulu değilse motor bunu açıkça bildirir."} action={<span className={`runtime-badge ${whisper?.available ? 'runtime-on' : ''}`}><i />{whisper ? (whisper.available ? `Whisper hazır (${whisper.model})` : 'Whisper kurulu değil') : 'Motor bekleniyor'}</span>} />
     <div className="vision-layout"><form className="vision-input-panel" onSubmit={run}><div className="vision-panel-heading"><div><b>Girdi</b><small>Ses dosyası veya mikrofon</small></div><span className="privacy-mini"><LockKeyhole size={12}/> Yerel</span></div>
       {!whisper?.available && <div className="vision-setup audio-setup"><b>Whisper bu bilgisayarda kurulu görünmüyor.</b><span>Kurulumdan sonra motor otomatik tanır:</span><code>pip install openai-whisper</code><span className="registry-install"><CopyButton text="pip install openai-whisper" label="Komutu kopyala" /></span><small>Alternatif: <code>DERINLIK_WHISPER_CMD</code> ile mevcut bir whisper komutunu göster.</small></div>}
       <label className="image-drop audio-drop"><input type="file" accept="audio/*,.wav,.mp3,.webm,.ogg,.m4a" onChange={chooseFile} /><span className="drop-content"><span className="drop-icon"><FileAudio size={22}/></span><b>{file ? file.name : 'Ses dosyası seç'}</b><small>WAV · MP3 · WebM · OGG · M4A · en fazla 10 MB</small><span className="button button-secondary small-button"><FolderOpen size={14}/> Bilgisayardan seç</span></span></label>

@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { CircleHelp, Monitor, Plus, ShieldCheck, Sparkles, Video } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 import { addResult } from '../lib/results.js';
 
 export function LivePage({ onToast }) {
+  const lang = useLang();
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [cameraOn, setCameraOn] = useState(false);
@@ -96,7 +98,7 @@ export function LivePage({ onToast }) {
     finally { setBusy(false); busyRef.current = false; }
   };
 
-  return <><PageHeading eyebrow="CANLI MEDYA" title="Video ve kamera stüdyosu" description="Kamerandan tek kare yakala, yerel görsel modeline sor. Kareler diske yazılmaz; yalnızca analiz için yerel motora gönderilir." action={<span className={`runtime-badge ${cameraOn ? 'runtime-on' : ''}`}><i />{cameraOn ? 'Kamera açık' : fileUrl ? `Dosya: ${fileName}` : 'Kamera kapalı'}</span>} />
+  return <><PageHeading eyebrow={lang === 'en' ? 'LIVE MEDIA' : "CANLI MEDYA"} title={lang === 'en' ? 'Video and camera studio' : "Video ve kamera stüdyosu"} description={lang === 'en' ? 'Capture a frame and ask your local vision model. Frames are never written to disk.' : "Kamerandan tek kare yakala, yerel görsel modeline sor. Kareler diske yazılmaz; yalnızca analiz için yerel motora gönderilir."} action={<span className={`runtime-badge ${cameraOn ? 'runtime-on' : ''}`}><i />{cameraOn ? 'Kamera açık' : fileUrl ? `Dosya: ${fileName}` : 'Kamera kapalı'}</span>} />
     <div className="live-layout"><div className="video-preview"><div className="preview-top"><span><span className={`status-dot ${cameraOn ? 'online' : ''}`} /> {cameraOn ? 'CANLI' : 'ÖNİZLEME'}</span><span className="preview-actions"><label className="button button-secondary small-button file-label">Video dosyası seç<input type="file" accept="video/*" onChange={chooseVideoFile} hidden /></label>{cameraOn ? <button className="button button-secondary small-button" onClick={stopCamera}>Kamerayı kapat</button> : <button className="button button-primary small-button" onClick={startCamera}><Video size={14}/> Kamerayı başlat</button>}</span></div>
       <div className="live-stage">{sourceActive ? <video ref={videoRef} src={fileUrl || undefined} autoPlay={!fileUrl} controls={Boolean(fileUrl)} playsInline muted={!fileUrl} className="live-video" aria-label="Video önizlemesi" /> : <div className="preview-center"><div className="video-placeholder-icon"><Video size={26} /></div><h3>Kamera kapalı</h3><p>Başlattığında tarayıcı senden açık kamera izni ister. Görüntü yalnızca bu cihazda önizlenir.</p><button className="button button-secondary" onClick={startCamera}><Plus size={15} /> Kamerayı başlat</button></div>}</div>
       <div className="preview-bottom"><span><Monitor size={14} /> {captured ? 'Son kare yakalandı · JPEG' : 'Çıkış: kamera karesi'}</span>{captured && <img src={captured} alt="Yakalanan kare" className="captured-thumb" />}</div></div>

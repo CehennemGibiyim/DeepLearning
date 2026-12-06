@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Activity, ArrowRight, CircleHelp, FileImage, FolderOpen, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { useLang } from '../i18n.js';
 import { addResult } from '../lib/results.js';
 
 export function VisionPage({ engine }) {
+  const lang = useLang();
   const [installedModels, setInstalledModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState('');
   const [file, setFile] = useState(null);
@@ -119,7 +121,7 @@ export function VisionPage({ engine }) {
   };
 
   const visionModels = installedModels.filter((model) => /vision|llava|qwen.*vl|gemma3|minicpm.?v|moondream/i.test(`${model.name} ${model.family ?? ''}`));
-  return <><PageHeading eyebrow="YEREL GÖRÜNTÜ İŞLEME" title="Görüntü analizi" description="Bir görsel seç, yerel çok modlu modeline soru sor. Dosya internete yüklenmez." action={<span className={`runtime-badge ${visionModels.length ? 'runtime-on' : ''}`}><i />{visionModels.length ? `${visionModels.length} görsel model` : 'Görsel model bekleniyor'}</span>} />
+  return <><PageHeading eyebrow={lang === 'en' ? 'LOCAL IMAGE PROCESSING' : "YEREL GÖRÜNTÜ İŞLEME"} title={lang === 'en' ? 'Image analysis' : "Görüntü analizi"} description={lang === 'en' ? 'Pick an image and ask your local multimodal model. Files are not uploaded to the internet.' : "Bir görsel seç, yerel çok modlu modeline soru sor. Dosya internete yüklenmez."} action={<span className={`runtime-badge ${visionModels.length ? 'runtime-on' : ''}`}><i />{visionModels.length ? `${visionModels.length} görsel model` : 'Görsel model bekleniyor'}</span>} />
     <div className="vision-layout" onPaste={onPaste}><form className="vision-input-panel" onSubmit={analyze}><div className="vision-panel-heading"><div><b>Girdi</b><small>Görsel ve talimat</small></div><span className="privacy-mini"><LockKeyhole size={12}/> Yerel</span></div>
       <label className={`image-drop ${preview ? 'has-image' : ''} ${dragging ? 'dragging' : ''}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
         <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile} />

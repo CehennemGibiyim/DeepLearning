@@ -26,3 +26,14 @@ export function getLang() {
 export function tr(key, lang) {
   return (STRINGS[lang] ?? STRINGS.tr)[key] ?? STRINGS.tr[key] ?? key;
 }
+
+import { useEffect, useState } from 'react';
+export function useLang() {
+  const [lang, setLang] = useState(getLang);
+  useEffect(() => {
+    const onLang = () => setLang(getLang());
+    window.addEventListener('derinlik-lang', onLang);
+    return () => window.removeEventListener('derinlik-lang', onLang);
+  }, []);
+  return lang;
+}

@@ -1,19 +1,19 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, Layers3, MoreHorizontal, ShieldCheck } from 'lucide-react';
 import { sections, models } from './data.jsx';
 import { getLang, tr } from './i18n.js';
-import { HomePage } from './pages/HomePage.jsx';
-import { LibraryPage } from './pages/LibraryPage.jsx';
-import { QuickPage } from './pages/QuickPage.jsx';
-import { ChatPage } from './pages/ChatPage.jsx';
-import { VisionPage } from './pages/VisionPage.jsx';
-import { AudioPage } from './pages/AudioPage.jsx';
-import { StudioPage } from './pages/StudioPage.jsx';
-import { LivePage } from './pages/LivePage.jsx';
-import { TrainingPage } from './pages/TrainingPage.jsx';
-import { OutputsPage } from './pages/OutputsPage.jsx';
+const HomePage = lazy(() => import('./pages/HomePage.jsx').then((m) => ({ default: m.HomePage })));
+const LibraryPage = lazy(() => import('./pages/LibraryPage.jsx').then((m) => ({ default: m.LibraryPage })));
+const QuickPage = lazy(() => import('./pages/QuickPage.jsx').then((m) => ({ default: m.QuickPage })));
+const ChatPage = lazy(() => import('./pages/ChatPage.jsx').then((m) => ({ default: m.ChatPage })));
+const VisionPage = lazy(() => import('./pages/VisionPage.jsx').then((m) => ({ default: m.VisionPage })));
+const AudioPage = lazy(() => import('./pages/AudioPage.jsx').then((m) => ({ default: m.AudioPage })));
+const StudioPage = lazy(() => import('./pages/StudioPage.jsx').then((m) => ({ default: m.StudioPage })));
+const LivePage = lazy(() => import('./pages/LivePage.jsx').then((m) => ({ default: m.LivePage })));
+const TrainingPage = lazy(() => import('./pages/TrainingPage.jsx').then((m) => ({ default: m.TrainingPage })));
+const OutputsPage = lazy(() => import('./pages/OutputsPage.jsx').then((m) => ({ default: m.OutputsPage })));
 import { SettingsPage, applyAppearance } from './pages/SettingsPage.jsx';
-import { HelpPage } from './pages/HelpPage.jsx';
+const HelpPage = lazy(() => import('./pages/HelpPage.jsx').then((m) => ({ default: m.HelpPage })));
 
 function App() {
   const [page, setPage] = useState('home');
@@ -125,8 +125,9 @@ function App() {
           </div>
         </header>
 
-        <div className="page-wrap">
-          {page === 'home' && <HomePage engine={engine} onNavigate={setPage} onQuick={openQuick} onToast={toast} lang={lang} />}
+        <a className="skip-link" href="#page-content">İçeriğe atla</a>
+        <div className="page-wrap" id="page-content">
+          <Suspense fallback={<div className="empty-state-card" role="status">Yükleniyor…</div>}>{page === 'home' && <HomePage engine={engine} onNavigate={setPage} onQuick={openQuick} onToast={toast} lang={lang} />}
           {page === 'library' && <LibraryPage query={query} setQuery={setQuery} category={category} setCategory={setCategory} models={filteredModels} installedModels={engine?.ollama?.models ?? []} onNavigate={setPage} onToast={toast} />}
           {page === 'quick' && <QuickPage task={quickTask} setTask={setQuickTask} step={quickStep} setStep={setQuickStep} onToast={toast} engine={engine} onNavigate={setPage} />}
           {page === 'chat' && <ChatPage engine={engine} onToast={toast} />}
@@ -137,7 +138,7 @@ function App() {
           {page === 'training' && <TrainingPage onQuick={openQuick} />}
           {page === 'outputs' && <OutputsPage onNavigate={setPage} />}
           {page === 'settings' && <SettingsPage engine={engine} onToast={toast} />}
-          {page === 'help' && <HelpPage />}
+          {page === 'help' && <HelpPage />}</Suspense>
         </div>
       </main>
       {menuOpen && <button className="mobile-scrim" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat" />}
