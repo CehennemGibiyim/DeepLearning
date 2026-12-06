@@ -6,11 +6,12 @@ import { privacyPrefs } from '../lib/results.js';
 const LOCAL_KEYS = ['derinlik-results-v1', 'derinlik-chat-v1', 'derinlik-chat-model', 'derinlik-workflow-v1', 'derinlik-plugins-v1', 'derinlik-model-suggestions', 'derinlik-privacy', 'derinlik-appearance'];
 
 function loadAppearance() {
-  try { return { accent: 'purple', reduceMotion: false, compact: false, ...JSON.parse(localStorage.getItem('derinlik-appearance') || '{}') }; } catch { return { accent: 'purple', reduceMotion: false, compact: false }; }
+  try { return { accent: 'purple', reduceMotion: false, compact: false, theme: 'dark', ...JSON.parse(localStorage.getItem('derinlik-appearance') || '{}') }; } catch { return { accent: 'purple', reduceMotion: false, compact: false, theme: 'dark' }; }
 }
 export function applyAppearance(prefs = loadAppearance()) {
   const root = document.documentElement;
   root.dataset.accent = prefs.accent || 'purple';
+  root.dataset.theme = prefs.theme || 'dark';
   root.classList.toggle('reduce-motion', Boolean(prefs.reduceMotion));
   root.classList.toggle('compact-ui', Boolean(prefs.compact));
   try { localStorage.setItem('derinlik-appearance', JSON.stringify(prefs)); } catch { /* yoksay */ }
@@ -44,10 +45,11 @@ export function SettingsPage({ engine, onToast }) {
         <div className="vision-local-note"><ShieldCheck size={14}/><span>Motor yalnızca 127.0.0.1 üzerinde dinler ve yalnızca izin verilen yerel arayüz kökenlerinden gelen istekleri kabul eder.</span></div></section>}
 
       {tab === 'appearance' && <section className="settings-content"><div className="settings-title"><span className="status-icon amber"><Monitor size={17}/></span><div><h2>Görünüm</h2><p>Değişiklikler anında uygulanır ve saklanır.</p></div></div>
+        <div className="setting-row"><div><b>Tema</b><span>Koyu veya açık arayüz.</span></div><span className="button-row">{[['dark', 'Koyu'], ['light', 'Açık']].map(([id, label]) => <button key={id} type="button" className={`copy-button ${appearance.theme === id ? 'selected-chip' : ''}`} onClick={() => saveAppearance({ ...appearance, theme: id })}>{label}</button>)}</span></div>
         <div className="setting-row"><div><b>Vurgu rengi</b><span>Birincil buton ve vurgu rengi.</span></div><span className="button-row">{[['purple', 'Mor'], ['blue', 'Mavi'], ['green', 'Yeşil']].map(([id, label]) => <button key={id} type="button" className={`copy-button ${appearance.accent === id ? 'selected-chip' : ''}`} onClick={() => saveAppearance({ ...appearance, accent: id })}>{label}</button>)}</span></div>
         <div className="setting-row"><div><b>Hareketi azalt</b><span>Animasyonları kapatır.</span></div><button type="button" className={`plugin-toggle ${appearance.reduceMotion ? 'on' : ''}`} role="switch" aria-checked={appearance.reduceMotion} aria-label="Hareketi azalt" onClick={() => saveAppearance({ ...appearance, reduceMotion: !appearance.reduceMotion })}><i /></button></div>
         <div className="setting-row"><div><b>Kompakt görünüm</b><span>Kart ve liste aralıklarını daraltır.</span></div><button type="button" className={`plugin-toggle ${appearance.compact ? 'on' : ''}`} role="switch" aria-checked={appearance.compact} aria-label="Kompakt görünüm" onClick={() => saveAppearance({ ...appearance, compact: !appearance.compact })}><i /></button></div>
-        <p className="result-note">Tema koyu olarak tasarlanmıştır; vurgu rengi ve yoğunluk buradan değiştirilebilir.</p></section>}
+        <p className="result-note">Açık tema beta durumdadır; bazı grafik alanları koyu kalabilir.</p></section>}
     </div>
   </>;
 }

@@ -97,3 +97,17 @@ html[data-accent="blue"] .copy-button{color:#9fc0ff} html[data-accent="green"] .
 .results-search{margin-bottom:10px;max-width:420px}
 .flow-progress{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #292e39;font-size:8px;color:#b9c0cd;flex-wrap:wrap}
 .flow-progress .pull-bar{flex:1;min-width:120px}
+.auto-capture{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:10px}
+.auto-capture label{display:grid;gap:4px}.auto-capture span{font-size:7px;letter-spacing:.7px;color:#9aa1ad;font-weight:700}
+/* Açik tema (beta) */
+html[data-theme="light"] body{background:#eef1f7;color:#1d2434}
+html[data-theme="light"] .sidebar,html[data-theme="light"] .topbar{background:#ffffff;border-color:#dfe4ef}
+html[data-theme="light"] .main-area{background:#eef1f7}
+html[data-theme="light"] .brand-copy b,html[data-theme="light"] .welcome-row h1,html[data-theme="light"] .page-heading h1,html[data-theme="light"] h1,html[data-theme="light"] h2,html[data-theme="light"] h3{color:#171e2e}
+html[data-theme="light"] .nav-item{color:#4c576e} html[data-theme="light"] .nav-item:hover{background:#eef1fa;color:#171e2e} html[data-theme="light"] .nav-item.active{background:#e9e4ff;color:#5b3df0}
+html[data-theme="light"] .workspace-switcher,html[data-theme="light"] .local-card,html[data-theme="light"] .status-card,html[data-theme="light"] .task-card,html[data-theme="light"] .model-card,html[data-theme="light"] .result-card,html[data-theme="light"] .vision-input-panel,html[data-theme="light"] .vision-result-panel,html[data-theme="light"] .settings-content,html[data-theme="light"] .suggest-panel,html[data-theme="light"] .analysis-panel,html[data-theme="light"] .wizard-card,html[data-theme="light"] .chat-layout,html[data-theme="light"] .studio-layout .canvas,html[data-theme="light"] .node-palette,html[data-theme="light"] .pipeline-panel,html[data-theme="light"] .video-preview,html[data-theme="light"] .installed-models{background:#ffffff!important;border-color:#dfe4ef!important;color:#1d2434}
+html[data-theme="light"] p,html[data-theme="light"] small,html[data-theme="light"] .muted-icon{color:#5c6779}
+html[data-theme="light"] b,html[data-theme="light"] .result-content,html[data-theme="light"] .md-wrap{color:#232c40}
+html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:#ffffff!important;color:#1d2434!important;border-color:#ccd4e2!important}
+html[data-theme="light"] .button-secondary,html[data-theme="light"] .copy-button{background:#f2f4fa!important;color:#3c4a63!important;border-color:#ccd4e2!important}
+html[data-theme="light"] .connection-chip,html[data-theme="light"] .search-box{background:#ffffff;border-color:#dfe4ef;color:#4c576e}

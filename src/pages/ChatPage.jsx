@@ -3,10 +3,33 @@ import { ArrowRight, ChevronDown, CircleHelp, FileText, LockKeyhole, MessageSqua
 import { CopyButton, MarkdownText, PageHeading } from '../components/ui.jsx';
 import { addResult, privacyPrefs } from '../lib/results.js';
 
+const SESSIONS_KEY = 'derinlik-chat-sessions-v1';
+function loadSessions() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SESSIONS_KEY) || '[]');
+    if (Array.isArray(raw) && raw.length) return raw;
+  } catch { /* yoksay */ }
+  try {
+    const legacy = JSON.parse(localStorage.getItem('derinlik-chat-v1') || '[]');
+    if (Array.isArray(legacy) && legacy.length) return [{ id: 'oturum-1', title: 'Önceki sohbet', messages: legacy, updatedAt: new Date().toISOString() }];
+  } catch { /* yoksay */ }
+  return [{ id: 'oturum-1', title: 'Yeni sohbet', messages: [], updatedAt: new Date().toISOString() }];
+}
+function sessionTitle(messages) {
+  const first = messages.find((m) => m.role === 'user')?.content ?? 'Yeni sohbet';
+  return first.length > 34 ? `${first.slice(0, 34)}…` : first;
+}
+
 export function ChatPage({ engine }) {
+  const [sessions, setSessions] = useState(loadSessions);
+  const [activeId, setActiveId] = useState(() => { try { return localStorage.getItem('derinlik-chat-active') || ''; } catch { return ''; } });
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem('derinlik-chat-model') || ''; } catch { return ''; } });
-  const [messages, setMessages] = useState(() => { try { const raw = JSON.parse(localStorage.getItem('derinlik-chat-v1') || '[]'); return Array.isArray(raw) ? raw.filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content) : []; } catch { return []; } });
+  const [messages, setMessages] = useState(() => {
+    const list = loadSessions();
+    const active = list.find((s) => s.id === (() => { try { return localStorage.getItem('derinlik-chat-active') || ''; } catch { return ''; } })()) ?? list[0];
+    return (active?.messages ?? []).filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content);
+  });
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -59,11 +82,50 @@ export function ChatPage({ engine }) {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { try { if (privacyPrefs().saveChat) localStorage.setItem('derinlik-chat-v1', JSON.stringify(messages.filter((m) => m.content && !m.streaming).slice(-50))); } catch { /* depolama dolu/kapali olabilir */ } }, [messages]);
+  useEffect(() => {
+    const clean = messages.filter((m) => m.content && !m.streaming).slice(-100);
+    setSessions((list) => {
+      const id = activeId || list[0]?.id || 'oturum-1';
+      const next = list.some((s) => s.id === id) ? list.map((s) => s.id === id ? { ...s, title: sessionTitle(clean), messages: clean, updatedAt: new Date().toISOString() } : s) : [{ id, title: sessionTitle(clean), messages: clean, updatedAt: new Date().toISOString() }, ...list];
+      try {
+        if (privacyPrefs().saveChat) { localStorage.setItem(SESSIONS_KEY, JSON.stringify(next.slice(0, 20))); localStorage.setItem('derinlik-chat-v1', JSON.stringify(clean)); }
+      } catch { /* yoksay */ }
+      return next;
+    });
+  }, [messages, activeId]);
   useEffect(() => { try { if (selectedModel) localStorage.setItem('derinlik-chat-model', selectedModel); } catch { /* yoksay */ } }, [selectedModel]);
 
   const stop = () => { abortControllerRef.current?.abort(); };
-  const newChat = () => { stop(); setMessages([]); setError(''); try { localStorage.removeItem('derinlik-chat-v1'); } catch { /* yoksay */ } };
+  const newChat = () => {
+    stop();
+    const id = `oturum-${Date.now()}`;
+    setSessions((list) => [{ id, title: 'Yeni sohbet', messages: [], updatedAt: new Date().toISOString() }, ...list].slice(0, 20));
+    setActiveId(id);
+    try { localStorage.setItem('derinlik-chat-active', id); } catch { /* yoksay */ }
+    setMessages([]); setError('');
+  };
+  const switchSession = (id) => {
+    stop();
+    const target = sessions.find((s) => s.id === id);
+    setActiveId(id);
+    try { localStorage.setItem('derinlik-chat-active', id); } catch { /* yoksay */ }
+    setMessages(target?.messages ?? []);
+    setError('');
+  };
+  const deleteSession = () => {
+    if (!activeId && !sessions.length) return;
+    const id = activeId || sessions[0]?.id;
+    const next = sessions.filter((s) => s.id !== id);
+    setSessions(next.length ? next : [{ id: `oturum-${Date.now()}`, title: 'Yeni sohbet', messages: [], updatedAt: new Date().toISOString() }]);
+    const fallback = next[0];
+    setActiveId(fallback?.id ?? '');
+    setMessages(fallback?.messages ?? []);
+  };
+  const exportChat = () => {
+    const md = messages.map((m) => `### ${m.role === 'user' ? 'Sen' : (m.model || 'Model')}\n\n${m.content}`).join('\n\n');
+    const blob = new Blob([md], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'derinlik-sohbet.md'; a.click(); URL.revokeObjectURL(url);
+  };
 
   const regenerate = () => {
     if (busy) return;
@@ -145,7 +207,7 @@ export function ChatPage({ engine }) {
   };
 
   return <><PageHeading eyebrow="YEREL MODEL" title="Sohbet laboratuvarı" description="Ollama üzerinde bilgisayarına kurduğun modellerle doğrudan konuş. Yanıtlar akışlı gelir, konuşma geçmişi bu tarayıcıda saklanır." action={<span className={`runtime-badge ${models.length ? 'runtime-on' : ''}`}><i />{models.length ? `${models.length} model` : 'Model bekleniyor'}</span>} />
-    <div className="chat-layout"><div className="chat-head"><div><span className="status-icon lavender"><MessageSquareText size={17}/></span><div><b>Yerel sohbet</b><small>{engine ? (engine.ollama?.available ? 'İstekler bu bilgisayardaki Ollama servisine gider.' : 'Yerel API açık; Ollama servisi henüz yanıt vermiyor.') : 'Yerel motor bağlantısı bekleniyor.'}</small></div></div><div className="chat-head-actions"><button type="button" className="button button-secondary small-button" onClick={newChat} disabled={!messages.length && !busy}><Trash2 size={13}/> Yeni sohbet</button><label className="chat-model-select"><span>MODEL</span><select value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!models.length || busy}><option value="">Model seç</option>{models.map((model) => <option key={model.name} value={model.name}>{model.name}</option>)}</select><ChevronDown size={14}/></label></div></div>
+    <div className="chat-layout"><div className="chat-head"><div><span className="status-icon lavender"><MessageSquareText size={17}/></span><div><b>Yerel sohbet</b><small>{engine ? (engine.ollama?.available ? 'İstekler bu bilgisayardaki Ollama servisine gider.' : 'Yerel API açık; Ollama servisi henüz yanıt vermiyor.') : 'Yerel motor bağlantısı bekleniyor.'}</small></div></div><div className="chat-head-actions"><label className="chat-model-select"><span>OTURUM</span><select value={activeId || sessions[0]?.id || ''} onChange={(e) => switchSession(e.target.value)} aria-label="Sohbet oturumu">{sessions.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select><ChevronDown size={14}/></label><button type="button" className="button button-secondary small-button" onClick={exportChat} disabled={!messages.length}>Dışa aktar (.md)</button><button type="button" className="button button-secondary small-button danger-button" onClick={deleteSession} disabled={!sessions.length}>Oturumu sil</button><button type="button" className="button button-secondary small-button" onClick={newChat} disabled={!messages.length && !busy}><Trash2 size={13}/> Yeni sohbet</button><label className="chat-model-select"><span>MODEL</span><select value={selectedModel} onChange={(event) => setSelectedModel(event.target.value)} disabled={!models.length || busy}><option value="">Model seç</option>{models.map((model) => <option key={model.name} value={model.name}>{model.name}</option>)}</select><ChevronDown size={14}/></label></div></div>
       <div className="chat-messages">{messages.length === 0 ? <div className="chat-empty"><div className="empty-illustration"><MessageSquareText size={24}/></div><h2>Yerel modelinle konuş</h2><p>Mesajların bu uygulamadaki yerel motor üzerinden Ollama'ya iletilir. Konuşma bağlamı için önceki mesajlar da birlikte gönderilir.</p>{!models.length && <div className="chat-setup"><b>{engine?.ollama?.available ? 'Ollama çalışıyor ancak yüklü model bulunamadı.' : 'Ollama veya model henüz hazır değil.'}</b><span>Bilgisayarında Ollama kurduktan sonra terminalde çalıştır:</span><code>ollama pull qwen2.5:0.5b</code><small>Model indirildikten sonra bu ekranı yenile.</small></div>}<div className="prompt-suggestions">{['Kendini kısaca tanıt.', 'Derin öğrenme nedir?', 'Bir öğrenme planı öner.'].map((prompt) => <button key={prompt} onClick={() => setDraft(prompt)}>{prompt}<ArrowRight size={13}/></button>)}</div></div> : <div className="message-list" aria-live="polite">{messages.map((item, index) => <div className={`chat-message ${item.role}`} key={`${index}-${item.role}`}><span className="message-avatar">{item.role === 'user' ? 'K' : <Sparkles size={14}/>}</span><div className="message-body"><div className="message-label">{item.role === 'user' ? 'Sen' : item.model || selectedModel}{item.role === 'assistant' && item.content && <CopyButton text={item.content} />}{item.role === 'assistant' && item.content && index === messages.length - 1 && !busy && <button type="button" className="copy-button" onClick={regenerate}>Yeniden üret</button>}</div><div className="md-wrap"><MarkdownText text={item.content} />{item.streaming && !item.content ? <span className="thinking"><i/><i/><i/> Model yanıt hazırlıyor…</span> : null}{item.streaming && item.content ? <span className="stream-caret" aria-hidden="true">▍</span> : null}</div>{(item.tokens || item.durationNs || item.stopped) ? <small>{[item.tokens ? `${item.tokens} çıktı tokenı` : '', item.durationNs ? `${(item.durationNs / 1e9).toFixed(1)} sn` : '', item.stopped ? 'durduruldu' : ''].filter(Boolean).join(' · ')}</small> : null}</div></div>)}</div>}</div>
       <div className="chat-tools"><span className="chat-tools-label"><WandSparkles size={13}/> METİN ARAÇLARI</span>{TEXT_TOOLS.map(([label, prefix]) => <button type="button" key={label} onClick={() => applyTool(prefix)}>{label}</button>)}<label className="chat-doc-button"><FileText size={13}/> {doc ? `Belge: ${doc.name} (${doc.chunks.length} parça)` : 'Belge ekle (.txt/.md)'}<input type="file" accept=".txt,.md" onChange={loadDoc} hidden /></label>{doc && <button type="button" className="chat-doc-button" onClick={() => setDoc(null)}><X size={13}/> Belgeyi kaldır</button>}<button type="button" className="chat-doc-button" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}><Settings2 size={13}/> Model ayarları</button></div>
       {showSettings && <div className="chat-settings"><label><span>SİSTEM PROMPTU</span><input value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} maxLength={2000} placeholder="Örn. Kısa ve Türkçe cevap ver, madde madde yaz." /></label><label><span>YARATICILIK (TEMPERATURE): {temperature}</span><input type="range" min="0" max="2" step="0.1" value={temperature} onChange={(e) => setTemperature(e.target.value)} aria-label="Temperature" /></label></div>}
