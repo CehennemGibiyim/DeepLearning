@@ -18,6 +18,9 @@ export function LivePage({ onToast }) {
   const [meta, setMeta] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [autoCapture, setAutoCapture] = useState(false);
+  const busyRef = useRef(false);
+  const [autoSeconds, setAutoSeconds] = useState(10);
   const visionModels = models.filter((model) => /vision|llava|qwen.*vl|gemma3|minicpm.?v|moondream/i.test(`${model.name} ${model.family ?? ''}`));
 
   useEffect(() => {
@@ -31,6 +34,13 @@ export function LivePage({ onToast }) {
   }, []);
 
   useEffect(() => { if (cameraOn && videoRef.current && streamRef.current) videoRef.current.srcObject = streamRef.current; }, [cameraOn]);
+  useEffect(() => {
+    if (!autoCapture || !sourceActive) return undefined;
+    const timer = window.setInterval(() => { if (!busy) captureAndAnalyze(); }, Math.max(5, Number(autoSeconds) || 10) * 1000);
+    return () => window.clearInterval(timer);
+    // captureAndAnalyze her render'da yeniden oluşur; zamanlayıcı bilinçli olarak temel durumlara bağlıdır
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoCapture, sourceActive, autoSeconds, selectedModel, prompt]);
 
   const startCamera = async () => {
     setError('');
@@ -63,6 +73,7 @@ export function LivePage({ onToast }) {
   };
 
   const captureAndAnalyze = async () => {
+    if (busyRef.current) return;
     setError(''); setAnswer(''); setMeta(null);
     const video = videoRef.current;
     if (!sourceActive || !video?.videoWidth) { setError('Önce kamerayı başlat veya bir video dosyası seç.'); return; }
@@ -73,7 +84,7 @@ export function LivePage({ onToast }) {
     canvas.getContext('2d').drawImage(video, 0, 0);
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
     setCaptured(dataUrl);
-    setBusy(true);
+    setBusy(true); busyRef.current = true;
     try {
       const response = await fetch('/api/vision', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: selectedModel, prompt: prompt.trim(), image: dataUrl.split(',')[1] ?? '', mime_type: 'image/jpeg' }) });
       const data = await response.json();
@@ -82,7 +93,7 @@ export function LivePage({ onToast }) {
       setMeta({ tokens: data.completion_tokens, durationNs: data.total_duration_ns });
       addResult({ type: 'vision', prompt: prompt.trim(), content: data.content, model: data.model, tokens: data.completion_tokens, durationNs: data.total_duration_ns, fileName: 'canli-kare.jpg' });
     } catch (err) { setError(err.message || 'Yerel görsel model yanıt vermedi.'); }
-    finally { setBusy(false); }
+    finally { setBusy(false); busyRef.current = false; }
   };
 
   return <><PageHeading eyebrow="CANLI MEDYA" title="Video ve kamera stüdyosu" description="Kamerandan tek kare yakala, yerel görsel modeline sor. Kareler diske yazılmaz; yalnızca analiz için yerel motora gönderilir." action={<span className={`runtime-badge ${cameraOn ? 'runtime-on' : ''}`}><i />{cameraOn ? 'Kamera açık' : fileUrl ? `Dosya: ${fileName}` : 'Kamera kapalı'}</span>} />
@@ -94,6 +105,7 @@ export function LivePage({ onToast }) {
         <label className="vision-label" htmlFor="live-model">YEREL GÖRSEL MODEL</label><select id="live-model" className="vision-model-select" value={selectedModel} onChange={(e) => setSelectedModel(e.target.value)} disabled={!visionModels.length}><option value="">Görsel model seç</option>{visionModels.map((model) => <option key={model.name} value={model.name}>{model.name}</option>)}</select>
         {!visionModels.length && <div className="vision-setup live-setup"><b>Ollama'da kurulu görsel modeli bulunamadı.</b><code>ollama pull qwen2.5vl:3b</code><CopyButton text="ollama pull qwen2.5vl:3b" label="Komutu kopyala" /></div>}
         <button className="button button-primary vision-submit" onClick={captureAndAnalyze} disabled={busy || !sourceActive || !selectedModel}><Sparkles size={15}/>{busy ? 'Kare inceleniyor…' : 'Kareyi yakala ve analiz et'}</button>
+        <div className="auto-capture"><label><span>OTOMATİK YAKALAMA</span><select className="vision-model-select" value={autoSeconds} onChange={(e) => setAutoSeconds(e.target.value)} aria-label="Otomatik yakalama aralığı"><option value="5">5 sn</option><option value="10">10 sn</option><option value="30">30 sn</option><option value="60">60 sn</option></select></label><button type="button" className={`button ${autoCapture ? 'button-primary' : 'button-secondary'} small-button`} aria-pressed={autoCapture} onClick={() => setAutoCapture(!autoCapture)} disabled={!sourceActive}>{autoCapture ? 'Otomatik yakalama açık' : 'Otomatik yakalamayı aç'}</button></div>
         {busy && <div className="vision-loading live-loading"><span className="loading-orb"><Sparkles size={17}/></span><b>Model kareyi inceliyor…</b></div>}
         {answer && <div className="vision-answer live-answer"><div className="answer-model"><span className="model-icon violet"><Sparkles size={16}/></span><span><b>{selectedModel}</b><small>Canlı kare yanıtı{meta?.tokens ? ` · ${meta.tokens} token` : ''}{meta?.durationNs ? ` · ${(meta.durationNs / 1e9).toFixed(1)} sn` : ''}</small></span><span className="answer-copy"><CopyButton text={answer} /></span></div><p>{answer}</p></div>}
         {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
