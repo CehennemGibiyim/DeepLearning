@@ -16,7 +16,7 @@ from typing import Any
 from training import train_model
 from transcribe import transcribe, whisper_info
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DERINLIK_PORT", "8765"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -277,7 +277,7 @@ def stream_chat(model: str, message: str, history: Any = None, options: Any = No
                 return
 
 
-def run_vision(model: str, prompt: str, image_data: str, mime_type: str) -> dict[str, Any]:
+def _validate_vision(model: str, prompt: str, image_data: str, mime_type: str) -> None:
     if not isinstance(model, str) or not model.strip():
         raise ValueError("Bir yerel görsel model seçmelisin.")
     if not isinstance(prompt, str) or not prompt.strip():
@@ -307,6 +307,11 @@ def run_vision(model: str, prompt: str, image_data: str, mime_type: str) -> dict
     if model not in installed:
         raise LookupError("Bu model Ollama üzerinde yüklü değil. Önce yerel bir görsel model indir.")
 
+
+
+def run_vision(model: str, prompt: str, image_data: str, mime_type: str) -> dict[str, Any]:
+    _validate_vision(model, prompt, image_data, mime_type)
+
     try:
         result = _ollama_request(
             "/api/chat",
@@ -331,6 +336,38 @@ def run_vision(model: str, prompt: str, image_data: str, mime_type: str) -> dict
         "prompt_tokens": result.get("prompt_eval_count"),
         "completion_tokens": result.get("eval_count"),
     }
+
+
+
+def stream_vision(model: str, prompt: str, image_data: str, mime_type: str):
+    """Yield token/done events for a streaming vision chat."""
+    _validate_vision(model, prompt, image_data, mime_type)
+    try:
+        response = _ollama_stream_request(
+            "/api/chat",
+            {"model": model, "messages": [{"role": "user", "content": prompt, "images": [image_data]}], "stream": True},
+            timeout=300,
+        )
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(f"Ollama görsel isteği başarısız oldu ({exc.code}): {detail}") from exc
+    except (OSError, TimeoutError, urllib.error.URLError) as exc:
+        raise ConnectionError("Ollama yanıt vermedi. Yerel servisi ve görsel modelini kontrol et.") from exc
+    with response:
+        for raw_line in response:
+            line = raw_line.decode("utf-8", errors="replace").strip()
+            if not line:
+                continue
+            try:
+                chunk = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            content = (chunk.get("message") or {}).get("content")
+            if isinstance(content, str) and content:
+                yield {"type": "token", "content": content}
+            if chunk.get("done"):
+                yield {"type": "done", "model": chunk.get("model", model), "done": True, "total_duration_ns": chunk.get("total_duration"), "prompt_tokens": chunk.get("prompt_eval_count"), "completion_tokens": chunk.get("eval_count")}
+                return
 
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -407,6 +444,31 @@ class RequestHandler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 return
 
+    def _stream_vision(self, payload: dict[str, Any]) -> None:
+        try:
+            events = stream_vision(payload.get("model"), payload.get("prompt"), payload.get("image"), payload.get("mime_type"))
+            first = next(events, None)
+        except ValueError as exc:
+            self._send_json(400, {"error": str(exc)}); return
+        except LookupError as exc:
+            self._send_json(404, {"error": str(exc)}); return
+        except ConnectionError as exc:
+            self._send_json(503, {"error": str(exc)}); return
+        except RuntimeError as exc:
+            self._send_json(502, {"error": str(exc)}); return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        try:
+            for event in ([first] if first else []):
+                self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")); self.wfile.flush()
+            for event in events:
+                self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")); self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
     def _stream_pull(self, payload: dict[str, Any]) -> None:
         try:
             events = pull_model_events(payload.get("name"))
@@ -436,7 +498,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
 
     def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete", "/api/vision/stream"}:
             self._send_json(404, {"error": "Bu API yolu bulunamadı."})
             return
         if not self._origin_is_allowed(self.headers.get("Origin")):
@@ -456,6 +518,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
             if not isinstance(payload, dict):
                 self._send_json(400, {"error": "JSON isteği bir nesne olmalı."})
+                return
+            if self.path == "/api/vision/stream":
+                self._stream_vision(payload)
                 return
             if self.path == "/api/pull":
                 self._stream_pull(payload)
