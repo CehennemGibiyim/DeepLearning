@@ -13,7 +13,13 @@ export function VisionPage({ engine }) {
   const [batchResults, setBatchResults] = useState([]);
   const [preview, setPreview] = useState('');
   const [imageData, setImageData] = useState('');
-  const [prompt, setPrompt] = useState('Bu görüntüde neler var? Önemli ayrıntıları açıkla.');
+  const [prompt, setPrompt] = useState(() => {
+    try {
+      const ctx = JSON.parse(localStorage.getItem('derinlik-studio-context') || 'null');
+      if (ctx?.content && Date.now() - ctx.at < 10 * 60 * 1000) { localStorage.removeItem('derinlik-studio-context'); return `Önceki adım çıktısı: ${ctx.content.slice(0, 300)}\n\nBu görselle ilişkisini açıkla: `; }
+    } catch { /* yoksay */ }
+    return 'Bu görüntüde neler var? Önemli ayrıntıları açıkla.';
+  });
   const [answer, setAnswer] = useState('');
   const [meta, setMeta] = useState(null);
   const [error, setError] = useState('');

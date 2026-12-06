@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, Layers3, MoreHorizontal, ShieldCheck } from 'lucide-react';
 import { sections, models } from './data.jsx';
+import { getLang, tr } from './i18n.js';
 import { HomePage } from './pages/HomePage.jsx';
 import { LibraryPage } from './pages/LibraryPage.jsx';
 import { QuickPage } from './pages/QuickPage.jsx';
@@ -22,6 +23,8 @@ function App() {
   const [quickStep, setQuickStep] = useState(1);
   const [notice, setNotice] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lang, setLang] = useState(getLang);
+  useEffect(() => { const onLang = () => setLang(getLang()); window.addEventListener('derinlik-lang', onLang); return () => window.removeEventListener('derinlik-lang', onLang); }, []);
   const [engine, setEngine] = useState(null);
 
   useEffect(() => {
@@ -57,7 +60,8 @@ function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const current = page === 'help' ? { label: 'Yardım ve rehberler' } : (sections.find((item) => item.id === page) ?? sections[0]);
+  const currentSection = sections.find((item) => item.id === page) ?? sections[0];
+  const current = page === 'help' ? { label: tr('help', lang) } : { ...currentSection, label: lang === 'en' ? (currentSection.labelEn ?? currentSection.label) : currentSection.label };
   const filteredModels = useMemo(() => models.filter((model) => {
     const matchesQuery = `${model.name} ${model.task} ${model.category} ${model.provider}`.toLowerCase().includes(query.toLowerCase());
     const matchesCategory = category === 'Tümü' || model.category === category;
@@ -84,7 +88,7 @@ function App() {
         </button>
         <div className="workspace-switcher">
           <div className="workspace-avatar">D</div>
-          <div className="workspace-copy"><b>Kişisel çalışma alanı</b><span>Yerel profil</span></div>
+          <div className="workspace-copy"><b>{tr('personal', lang)}</b><span>{tr('localProfile', lang)}</span></div>
           <ChevronDown size={15} />
         </div>
         <nav className="side-nav" aria-label="Ana menü">
@@ -93,7 +97,7 @@ function App() {
             return <Fragment key={item.id}>
               {item.group && <div className="nav-group-label">{item.group}</div>}
               <button className={`nav-item ${page === item.id ? 'active' : ''}`} aria-current={page === item.id ? 'page' : undefined} onClick={() => { setPage(item.id); setMenuOpen(false); }}>
-                <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
+                <Icon size={17} strokeWidth={1.8} /><span>{lang === 'en' ? (item.labelEn ?? item.label) : item.label}</span>
                 {item.id === 'training' && <span className="nav-count">0</span>}
               </button>
             </Fragment>;
@@ -101,19 +105,19 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="local-card">
-            <div className="local-card-top"><span className={`status-dot ${engine ? 'online' : ''}`} /><span>Yerel motor</span><span className={`offline-pill ${engine ? 'online-pill' : ''}`}>{engine ? 'Servis hazır' : 'Bağlı değil'}</span></div>
+            <div className="local-card-top"><span className={`status-dot ${engine ? 'online' : ''}`} /><span>{tr('localEngine', lang)}</span><span className={`offline-pill ${engine ? 'online-pill' : ''}`}>{engine ? tr('ready', lang) : tr('offline', lang)}</span></div>
             <p>{engine ? (engine.ollama?.available ? `${engine.ollama.models.length} yerel model bulundu.` : 'API hazır; Ollama modeli bekleniyor.') : 'Yerel API kapalı. Kurulum için ayarları aç.'}</p>
             <button onClick={() => setPage('settings')}>Kurulumu görüntüle <ArrowRight size={13} /></button>
           </div>
-          <button className="help-link" onClick={() => { setPage('help'); setMenuOpen(false); }}><CircleHelp size={16} /> Yardım ve rehberler</button>
-          <div className="profile-row"><div className="profile-avatar">K</div><div><b>Kullanıcı</b><span>Yerel hesap</span></div><MoreHorizontal size={18} className="muted-icon" /></div>
+          <button className="help-link" onClick={() => { setPage('help'); setMenuOpen(false); }}><CircleHelp size={16} /> {tr('help', lang)}</button>
+          <div className="profile-row"><div className="profile-avatar">K</div><div><b>{tr('user', lang)}</b><span>{tr('localAccount', lang)}</span></div><MoreHorizontal size={18} className="muted-icon" /></div>
         </div>
       </aside>
 
       <main className="main-area">
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menüyü aç"><Layers3 size={19} /></button>
-          <div className="breadcrumbs"><span>Çalışma alanı</span><ChevronRight size={14} /><b>{current.label}</b></div>
+          <div className="breadcrumbs"><span>{tr('workspace', lang)}</span><ChevronRight size={14} /><b>{current.label}</b></div>
           <div className="topbar-actions">
             <div className="connection-chip"><span className={`status-dot ${engine ? 'online' : ''}`} /> Yerel servis <b className={engine ? 'online-label' : ''}>{engine ? (engine.ollama?.available ? 'Model hazır' : 'API hazır') : 'Çevrimdışı'}</b></div>
             <button className="icon-button" title="Yerel API bağlantı durumu" onClick={() => setPage('settings')}><ShieldCheck size={17} /></button>
@@ -122,7 +126,7 @@ function App() {
         </header>
 
         <div className="page-wrap">
-          {page === 'home' && <HomePage engine={engine} onNavigate={setPage} onQuick={openQuick} onToast={toast} />}
+          {page === 'home' && <HomePage engine={engine} onNavigate={setPage} onQuick={openQuick} onToast={toast} lang={lang} />}
           {page === 'library' && <LibraryPage query={query} setQuery={setQuery} category={category} setCategory={setCategory} models={filteredModels} installedModels={engine?.ollama?.models ?? []} onNavigate={setPage} onToast={toast} />}
           {page === 'quick' && <QuickPage task={quickTask} setTask={setQuickTask} step={quickStep} setStep={setQuickStep} onToast={toast} engine={engine} onNavigate={setPage} />}
           {page === 'chat' && <ChatPage engine={engine} onToast={toast} />}

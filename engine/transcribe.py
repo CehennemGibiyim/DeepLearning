@@ -72,13 +72,16 @@ def transcribe(payload: dict[str, Any]) -> dict[str, Any]:
     if language is not None and (not isinstance(language, str) or len(language) > 10):
         raise ValueError("Dil kodu geçersiz.")
 
+    output_format = payload.get("format", "txt")
+    if output_format not in {"txt", "srt", "vtt"}:
+        raise ValueError("Çıktı biçimi txt, srt veya vtt olmalı.")
     model = os.environ.get("DERINLIK_WHISPER_MODEL", "tiny")
     suffix = SUPPORTED_AUDIO_TYPES[mime_type]
     with tempfile.TemporaryDirectory(prefix="derinlik-whisper-") as tmp:
         audio_path = os.path.join(tmp, f"input{suffix}")
         with open(audio_path, "wb") as handle:
             handle.write(audio_bytes)
-        args = [command, audio_path, "--model", model, "--output_format", "txt", "--output_dir", tmp]
+        args = [command, audio_path, "--model", model, "--output_format", output_format, "--output_dir", tmp]
         if language:
             args += ["--language", language]
         try:
@@ -90,9 +93,9 @@ def transcribe(payload: dict[str, Any]) -> dict[str, Any]:
         if completed.returncode != 0:
             detail = (completed.stderr or completed.stdout or "")[:500]
             raise RuntimeError(f"Whisper başarısız oldu: {detail}")
-        txt_path = os.path.join(tmp, "input.txt")
+        txt_path = os.path.join(tmp, f"input.{output_format}")
         if not os.path.exists(txt_path):
             raise RuntimeError("Whisper bir metin çıktısı üretmedi.")
         with open(txt_path, encoding="utf-8", errors="replace") as handle:
             text = handle.read().strip()
-    return {"text": text, "model": f"whisper-{model}", "language": language}
+    return {"text": text, "format": output_format, "model": f"whisper-{model}", "language": language}

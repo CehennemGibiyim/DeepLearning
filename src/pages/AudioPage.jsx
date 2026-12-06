@@ -10,6 +10,8 @@ export function AudioPage({ engine }) {
   const [audioData, setAudioData] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
   const [language, setLanguage] = useState('tr');
+  const [format, setFormat] = useState('txt');
+  const [resultFormat, setResultFormat] = useState('txt');
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,10 +83,10 @@ export function AudioPage({ engine }) {
     if (!audioData || !file) { setError('Önce bir ses dosyası seç veya mikrofonla kaydet.'); return; }
     setBusy(true);
     try {
-      const response = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: audioData, mime_type: file.type, language: language || undefined }) });
+      const response = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: audioData, mime_type: file.type, language: language || undefined, format }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Ses metne çevrilemedi.');
-      setText(data.text || '(boş metin)');
+      setText(data.text || '(boş metin)'); setResultFormat(data.format || 'txt');
       addResult({ type: 'audio', prompt: file.name, content: data.text || '', model: data.model, fileName: file.name });
     } catch (err) { setError(err.message || 'Yerel motora ulaşılamadı.'); }
     finally { setBusy(false); }
@@ -96,6 +98,7 @@ export function AudioPage({ engine }) {
       <label className="image-drop audio-drop"><input type="file" accept="audio/*,.wav,.mp3,.webm,.ogg,.m4a" onChange={chooseFile} /><span className="drop-content"><span className="drop-icon"><FileAudio size={22}/></span><b>{file ? file.name : 'Ses dosyası seç'}</b><small>WAV · MP3 · WebM · OGG · M4A · en fazla 10 MB</small><span className="button button-secondary small-button"><FolderOpen size={14}/> Bilgisayardan seç</span></span></label>
       <button type="button" className={`button ${recording ? 'button-primary' : 'button-secondary'} vision-submit`} onClick={toggleRecord}>{recording ? <><Square size={14}/> Kaydı durdur</> : <><Mic size={15}/> Mikrofonla kaydet</>}</button>
       {audioUrl && <audio controls src={audioUrl} className="audio-player" aria-label="Seçilen ses önizlemesi" />}
+      <label className="vision-label" htmlFor="audio-format">ÇIKTI BİÇİMİ</label><select id="audio-format" className="vision-model-select" value={format} onChange={(e) => setFormat(e.target.value)}><option value="txt">Metin (.txt)</option><option value="srt">Altyazı (.srt)</option><option value="vtt">Altyazı (.vtt)</option></select>
       <label className="vision-label" htmlFor="audio-lang">KONUŞMA DİLİ</label><select id="audio-lang" className="vision-model-select" value={language} onChange={(e) => setLanguage(e.target.value)}><option value="tr">Türkçe</option><option value="en">İngilizce</option><option value="">Otomatik algıla</option></select>
       <button className="button button-primary vision-submit" disabled={busy || !file}><Sparkles size={15}/>{busy ? 'Metin çıkarılıyor…' : 'Metne çevir'}</button>
       <div className="vision-local-note"><ShieldCheck size={14}/><span>Ses, yerel motora Base64 ile gönderilir; motor sesi geçici klasörde işleyip siler, Git&apos;e veya sunucuya kaydetmez.</span></div>
@@ -103,7 +106,7 @@ export function AudioPage({ engine }) {
       <div className="tts-box"><label className="vision-label" htmlFor="tts-text">METNİ SESLENDİR (TARAYICI)</label><textarea id="tts-text" className="vision-prompt" rows={3} value={ttsText} onChange={(e) => setTtsText(e.target.value)} placeholder="Seslendirilecek metni yaz; boş bırakırsan deşifre metni okunur." /><span className="button-row"><button type="button" className="button button-secondary" onClick={speak} disabled={!ttsText.trim() && !text}><Volume2 size={14}/> Seslendir</button>{speaking && <button type="button" className="button button-secondary" onClick={stopSpeak}><Square size={13}/> Durdur</button>}</span><small className="result-note">Seslendirme tarayıcının yerleşik sesleriyle yapılır; kuruluma gerek yoktur.</small></div>
     </form>
     <section className="vision-result-panel"><div className="vision-panel-heading"><div><b>Çıktı metni</b><small>Whisper sonucu</small></div>{text && <span className="runtime-badge runtime-on"><i/>Tamamlandı</span>}</div>
-      {text ? <div className="vision-answer"><div className="answer-model"><span className="model-icon mint"><AudioLines size={16}/></span><span><b>{file?.name}</b><small>Yerel Whisper çıktısı · Sonuçlar&apos;a kaydedildi</small></span><span className="answer-copy"><CopyButton text={text} label="Metni kopyala" /></span></div><p>{text}</p></div>
+      {text ? <div className="vision-answer"><div className="answer-model"><span className="model-icon mint"><AudioLines size={16}/></span><span><b>{file?.name}</b><small>Yerel Whisper çıktısı · Sonuçlar&apos;a kaydedildi</small></span><span className="answer-copy"><CopyButton text={text} label="Metni kopyala" /><button type="button" className="copy-button" onClick={() => { const blob = new Blob([text], { type: 'text/plain' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `desifre.${resultFormat}`; a.click(); URL.revokeObjectURL(url); }}>.{resultFormat} indir</button></span></div><p>{text}</p></div>
       : <div className="vision-result-empty"><div className="empty-illustration"><AudioLines size={24}/></div><h2>Metin burada belirecek</h2><p>{whisper?.available ? 'Sesini seçip "Metne çevir"e bas.' : 'Önce Whisper kurulumunu tamamla; motor hazır olduğunda bu ekran çalışır. Sahte metin üretilmez.'}</p></div>}
       <div className="vision-safety"><ShieldCheck size={14}/><span>Çıktı model tahminidir; isim ve sayıları özellikle doğrula.</span></div>
     </section></div>

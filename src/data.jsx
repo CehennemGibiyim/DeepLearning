@@ -1,17 +1,17 @@
 import { Activity, AudioLines, BarChart3, Blocks, Database, FileImage, Film, FolderOpen, LayoutDashboard, Library, MessageSquareText, Settings2, Sparkles, Video, WandSparkles } from 'lucide-react';
 
 export const sections = [
-  { id: 'home', label: 'Genel Bakış', icon: LayoutDashboard, group: 'ÇALIŞMA ALANI' },
-  { id: 'library', label: 'Model Kütüphanesi', icon: Library },
-  { id: 'quick', label: 'Hızlı İşlem', icon: WandSparkles },
-  { id: 'chat', label: 'Yerel Sohbet', icon: MessageSquareText },
-  { id: 'studio', label: 'AI Stüdyosu', icon: Blocks },
-  { id: 'vision', label: 'Görüntü Analizi', icon: FileImage, group: 'ÜRETİM' },
-  { id: 'audio', label: 'Ses İşleme', icon: AudioLines },
-  { id: 'live', label: 'Canlı Medya', icon: Video },
-  { id: 'training', label: 'Eğitimler', icon: BarChart3 },
-  { id: 'outputs', label: 'Sonuçlar', icon: FolderOpen },
-  { id: 'settings', label: 'Ayarlar', icon: Settings2, group: 'SİSTEM' },
+  { id: 'home', label: 'Genel Bakış', labelEn: 'Overview', icon: LayoutDashboard, group: 'ÇALIŞMA ALANI' },
+  { id: 'library', label: 'Model Kütüphanesi', labelEn: 'Model Library', icon: Library },
+  { id: 'quick', label: 'Hızlı İşlem', labelEn: 'Quick Task', icon: WandSparkles },
+  { id: 'chat', label: 'Yerel Sohbet', labelEn: 'Local Chat', icon: MessageSquareText },
+  { id: 'studio', label: 'AI Stüdyosu', labelEn: 'AI Studio', icon: Blocks },
+  { id: 'vision', label: 'Görüntü Analizi', labelEn: 'Image Analysis', icon: FileImage, group: 'ÜRETİM' },
+  { id: 'audio', label: 'Ses İşleme', labelEn: 'Audio Processing', icon: AudioLines },
+  { id: 'live', label: 'Canlı Medya', labelEn: 'Live Media', icon: Video },
+  { id: 'training', label: 'Eğitimler', labelEn: 'Training', icon: BarChart3 },
+  { id: 'outputs', label: 'Sonuçlar', labelEn: 'Outputs', icon: FolderOpen },
+  { id: 'settings', label: 'Ayarlar', labelEn: 'Settings', icon: Settings2, group: 'SİSTEM' },
 ];
 
 export const models = [
