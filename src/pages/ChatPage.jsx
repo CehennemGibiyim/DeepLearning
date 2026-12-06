@@ -30,7 +30,13 @@ export function ChatPage({ engine }) {
     const active = list.find((s) => s.id === (() => { try { return localStorage.getItem('derinlik-chat-active') || ''; } catch { return ''; } })()) ?? list[0];
     return (active?.messages ?? []).filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content);
   });
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => {
+    try {
+      const ctx = JSON.parse(localStorage.getItem('derinlik-studio-context') || 'null');
+      if (ctx?.content && Date.now() - ctx.at < 10 * 60 * 1000) { localStorage.removeItem('derinlik-studio-context'); return `Önceki adımın çıktısı:\n${ctx.content}\n\nBuna göre devam et: `; }
+    } catch { /* yoksay */ }
+    return '';
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showSettings, setShowSettings] = useState(false);

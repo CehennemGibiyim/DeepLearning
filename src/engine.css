@@ -120,3 +120,10 @@ html[data-theme="light"] .connection-chip,html[data-theme="light"] .search-box{b
 .importance-list{display:grid;gap:6px;margin-top:10px}.importance-list>span{font-size:7px;letter-spacing:.7px;color:#9aa1ad;font-weight:700}
 .importance-row{display:flex;gap:8px;align-items:center}.importance-row b{font-size:9px;min-width:90px}.importance-row .pull-bar{flex:1}.importance-row small{font-size:8px;color:#868e9b}
 @media(max-width:700px){.compare-grid{grid-template-columns:1fr}}
+/* Açik tema polish */
+html[data-theme="light"] .hero-card{background:linear-gradient(108deg,#e7e2ff,#f3f6ff 55%,#eafaf3)!important;border-color:#cfc6f5}
+html[data-theme="light"] .hero-card h2,html[data-theme="light"] .hero-card p{color:#2a2440!important}
+html[data-theme="light"] .canvas,html[data-theme="light"] .chat-messages,html[data-theme="light"] .live-stage{background:#f7f9fd!important}
+html[data-theme="light"] .flow-node,html[data-theme="light"] .flow-block,html[data-theme="light"] .chat-message,html[data-theme="light"] .compare-card,html[data-theme="light"] .metric-grid>div,html[data-theme="light"] .col-stat,html[data-theme="light"] .batch-item{background:#ffffff!important;border-color:#dfe4ef!important}
+html[data-theme="light"] .md-pre{background:#171e2e!important} html[data-theme="light"] .md-pre code{color:#e8eaf0}
+html[data-theme="light"] .toast{background:#ffffff;color:#1d2434;border:1px solid #dfe4ef}

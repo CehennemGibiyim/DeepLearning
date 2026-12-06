@@ -42,3 +42,20 @@ class TranscribeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SrtTests(unittest.TestCase):
+    def test_srt_format_reads_srt_file(self):
+        audio = base64.b64encode(b"RIFFfake").decode()
+        def fake_run(args, **kwargs):
+            out_dir = args[args.index("--output_dir") + 1]
+            fmt = args[args.index("--output_format") + 1]
+            import os
+            with open(os.path.join(out_dir, f"input.{fmt}"), "w", encoding="utf-8") as fh:
+                fh.write("1\n00:00:00,000 --> 00:00:01,000\nmerhaba\n")
+            class Done: returncode = 0; stderr = ""; stdout = ""
+            return Done()
+        with patch.object(transcribe, "whisper_command", return_value="/usr/bin/whisper"), patch.object(transcribe.subprocess, "run", side_effect=fake_run):
+            result = transcribe.transcribe({"audio": audio, "mime_type": "audio/wav", "format": "srt"})
+        self.assertEqual(result["format"], "srt")
+        self.assertIn("-->", result["text"])
