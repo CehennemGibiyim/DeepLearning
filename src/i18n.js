@@ -8,6 +8,7 @@ export const STRINGS = {
     allOps: 'Tüm işlemler', yourWorkspace: 'Çalışma alanın',
     heroTag: 'YENİ BAŞLAYANLAR İÇİN', heroTitleA: 'Yapay zekâ ile çalışmaya', heroTitleB: 'küçük bir adımla başla.',
     heroText: 'Görevini seç; sana uygun modeli ve sonraki adımları birlikte bulalım.', createOp: 'İşlem oluştur',
+    savedModels: 'Kayıtlı modeller ve tahmin', batchCsv: 'TOPLU TAHMİN CSV (özellik sütunlarıyla)', predict: 'Tahmin yap', predictionHistory: 'TAHMİN GEÇMİŞİ', times: 'kez', noSaved: 'Henüz kayıtlı model yok.',
   },
   en: {
     workspace: 'Workspace', personal: 'Personal workspace', localProfile: 'Local profile',
@@ -18,6 +19,7 @@ export const STRINGS = {
     allOps: 'All operations', yourWorkspace: 'Your workspace',
     heroTag: 'FOR BEGINNERS', heroTitleA: 'Start working with AI', heroTitleB: 'one small step at a time.',
     heroText: 'Choose your task; we will find the right model and next steps together.', createOp: 'Create operation',
+    savedModels: 'Saved models & prediction', batchCsv: 'BATCH PREDICTION CSV (with feature columns)', predict: 'Predict', predictionHistory: 'PREDICTION HISTORY', times: 'times', noSaved: 'No saved models yet.',
   },
 };
 export function getLang() {
