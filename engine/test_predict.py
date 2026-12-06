@@ -31,6 +31,15 @@ class PredictTests(unittest.TestCase):
         self.assertEqual(pred["prediction"], "evet")
         self.assertIn("probabilities", pred)
 
+    def test_batch_predict(self):
+        self._train_and_save()
+        out = training.predict_batch("test-model", [{"onemli": 9, "gurultu": 1}, {"onemli": 0, "gurultu": 2}])
+        self.assertEqual(out["count"], 2)
+        self.assertEqual(out["predictions"][0]["prediction"], "evet")
+        self.assertEqual(out["predictions"][1]["prediction"], "hayir")
+        with self.assertRaisesRegex(ValueError, "en az bir"):
+            training.predict_batch("test-model", [])
+
     def test_predict_missing_feature_and_unknown_model(self):
         self._train_and_save()
         with self.assertRaisesRegex(ValueError, "Eksik"):

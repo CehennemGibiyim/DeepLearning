@@ -39,12 +39,22 @@ const SAMPLE_CSV = `calisma_saati,devamsizlik,onceki_not,sinav_notu,gecti
 
 
 function SavedModelsPanel({ weights, onToastError }) {
+  const lang = useLang();
   const [saved, setSaved] = useState([]);
   const [selected, setSelected] = useState('');
   const [modelName, setModelName] = useState('modelim');
   const [inputs, setInputs] = useState({});
   const [prediction, setPrediction] = useState(null);
   const [message, setMessage] = useState('');
+  const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('derinlik-predictions') || '[]'); } catch { return []; } });
+  const [batchSummary, setBatchSummary] = useState(null);
+  const recordPrediction = (modelId, value) => {
+    setHistory((items) => {
+      const next = [{ model: modelId, prediction: String(value), at: Date.now() }, ...items].slice(0, 200);
+      try { localStorage.setItem('derinlik-predictions', JSON.stringify(next)); } catch { /* yoksay */ }
+      return next;
+    });
+  };
   const refresh = async () => {
     try { const r = await fetch('/api/saved-models'); const d = await r.json(); setSaved(d.models ?? []); setSelected((cur) => cur || d.models?.[0]?.id || ''); }
     catch { setSaved([]); }
@@ -69,16 +79,41 @@ function SavedModelsPanel({ weights, onToastError }) {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Tahmin yapılamadı.');
       setPrediction(d);
+      recordPrediction(selected, d.prediction);
       addResult({ type: 'training', model: `Kayıtlı model: ${selected}`, prompt: JSON.stringify(features), content: `Tahmin: ${d.prediction}${d.probabilities ? ' · ' + Object.entries(d.probabilities).map(([k, v]) => `${k}: %${Math.round(v * 100)}`).join(', ') : ''}` });
     } catch (err) { setMessage(err.message); }
   };
-  return <section className="analysis-panel"><div className="vision-panel-heading"><div><b>Kayıtlı modeller ve tahmin</b><small>Motor, modelleri ~/.derinlik/models altında saklar (DERINLIK_MODELS_DIR ile değişir)</small></div><button type="button" className="refresh-models" onClick={refresh}>Yenile</button></div>
+
+  const runBatch = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !current) return;
+    setBatchSummary(null); setMessage('');
+    try {
+      const rows = parseCsv(await file.text()).rows.slice(0, 500);
+      const r = await fetch('/api/predict/batch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_id: selected, rows }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Toplu tahmin yapılamadı.');
+      d.predictions.forEach((x) => recordPrediction(selected, x.prediction));
+      const csv = ['satir,tahmin', ...d.predictions.map((x) => `${x.row},${String(x.prediction).replaceAll(',', ' ')}`)].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' }); const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'toplu-tahmin.csv'; a.click(); URL.revokeObjectURL(url);
+      setBatchSummary(`${d.count} satır tahmin edildi, toplu-tahmin.csv indirildi.`);
+      addResult({ type: 'training', model: `Kayıtlı model (toplu): ${selected}`, prompt: `${file.name} · ${d.count} satır`, content: d.predictions.slice(0, 20).map((x) => `#${x.row}: ${x.prediction}`).join('\n') });
+    } catch (err) { setMessage(err.message); }
+  };
+  const modelHistory = history.filter((h) => h.model === selected);
+  const labelCounts = Object.entries(modelHistory.reduce((acc, h) => ({ ...acc, [h.prediction]: (acc[h.prediction] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
+  const maxCount = Math.max(1, ...labelCounts.map(([, c]) => c));
+  return <section className="analysis-panel"><div className="vision-panel-heading"><div><b>{lang === 'en' ? 'Saved models & prediction' : 'Kayıtlı modeller ve tahmin'}</b><small>Motor, modelleri ~/.derinlik/models altında saklar (DERINLIK_MODELS_DIR ile değişir)</small></div><button type="button" className="refresh-models" onClick={refresh}>Yenile</button></div>
     <div className="suggest-grid"><input aria-label="Model adı" value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Model adı (örn. sinav-modeli)" /><button type="button" className="button button-primary small-button" onClick={save} disabled={!weights}>Son eğitimi kaydet</button>
     <select aria-label="Kayıtlı model" className="vision-model-select" value={selected} onChange={(e) => { setSelected(e.target.value); setPrediction(null); }}><option value="">Kayıtlı model seç</option>{saved.map((m) => <option key={m.id} value={m.id}>{m.id} ({m.is_regression ? 'regresyon' : 'sınıflandırma'})</option>)}</select></div>
-    {current && <div className="suggest-grid" style={{ marginTop: 9 }}>{current.features.map((f) => <label key={f}><span>{f.toUpperCase()}</span><input type="number" step="any" aria-label={f} value={inputs[f] ?? ''} onChange={(e) => setInputs({ ...inputs, [f]: e.target.value })} /></label>)}<button type="button" className="button button-primary small-button" onClick={predict}>Tahmin yap</button></div>}
+    {current && <div className="suggest-grid" style={{ marginTop: 9 }}>{current.features.map((f) => <label key={f}><span>{f.toUpperCase()}</span><input type="number" step="any" aria-label={f} value={inputs[f] ?? ''} onChange={(e) => setInputs({ ...inputs, [f]: e.target.value })} /></label>)}<button type="button" className="button button-primary small-button" onClick={predict}>{lang === 'en' ? 'Predict' : 'Tahmin yap'}</button></div>}
     {prediction && <p className="result-note" role="status">Tahmin: <b>{String(prediction.prediction)}</b>{prediction.probabilities ? ` · ${Object.entries(prediction.probabilities).map(([k, v]) => `${k}: %${Math.round(v * 100)}`).join(' · ')}` : ''} · Sonuçlar'a kaydedildi</p>}
     {message && <p className="result-note">{message}</p>}
-    {!saved.length && <p className="result-note">Henüz kayıtlı model yok. Yerel motorda eğitim yapıp "Son eğitimi kaydet"e bas.</p>}
+    {current && <div className="suggest-grid" style={{ marginTop: 9 }}><label><span>{lang === 'en' ? 'BATCH PREDICTION CSV (feature columns)' : 'TOPLU TAHMİN CSV (özellik sütunlarıyla)'}</span><input type="file" accept=".csv,text/csv" aria-label="Toplu tahmin CSV dosyası" onChange={runBatch} /></label>{batchSummary && <p className="result-note" role="status">{batchSummary}</p>}</div>}
+    {selected && labelCounts.length > 0 && <div className="importance-list"><span>{lang === 'en' ? 'PREDICTION HISTORY' : 'TAHMİN GEÇMİŞİ'} — {selected.toUpperCase()} ({modelHistory.length} {lang === 'en' ? 'predictions' : 'tahmin'})</span>{labelCounts.map(([label, count]) => <div key={label} className="importance-row"><b>{label}</b><div className="pull-bar"><i style={{ width: `${(count / maxCount) * 100}%` }} /></div><small>{count} {lang === 'en' ? 'times' : 'kez'}</small></div>)}</div>}
+    {!saved.length && <p className="result-note">{lang === 'en' ? 'No saved models yet. Train with the local engine and press Save.' : 'Henüz kayıtlı model yok. Yerel motorda eğitim yapıp "Son eğitimi kaydet"e bas.'}</p>}
   </section>;
 }
 

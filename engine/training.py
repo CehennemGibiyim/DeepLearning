@@ -380,3 +380,18 @@ def predict_saved(model_id: str, features_in: dict) -> dict:
     best = max(range(out_dim), key=lambda k: probs[k])
     labels = w.get("labels") or []
     return {"model_id": model_id, "prediction": labels[best] if labels else best, "probabilities": { (labels[k] if labels else str(k)): round(probs[k], 4) for k in range(out_dim) }}
+
+
+def predict_batch(model_id: str, rows: list) -> dict:
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Toplu tahmin için en az bir satır gerekli.")
+    if len(rows) > 500:
+        raise ValueError("Toplu tahmin en fazla 500 satır olabilir.")
+    predictions = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise ValueError(f"Satır {index + 1} bir nesne olmalı.")
+        result = predict_saved(model_id, row)
+        predictions.append({"row": index + 1, "prediction": result["prediction"],
+                            **({"probabilities": result["probabilities"]} if "probabilities" in result else {})})
+    return {"model_id": model_id, "count": len(predictions), "predictions": predictions}

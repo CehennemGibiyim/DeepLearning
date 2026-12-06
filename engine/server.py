@@ -13,12 +13,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from typing import Any
 
-from training import train_model, save_model, list_saved_models, predict_saved
+from training import train_model, save_model, list_saved_models, predict_saved, predict_batch
 import training as _training
 _training.MODEL_DIR = os.environ.get("DERINLIK_MODELS_DIR") or None
 from transcribe import transcribe, whisper_info
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DERINLIK_PORT", "8765"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -503,7 +503,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
 
     def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete", "/api/vision/stream", "/api/models/save", "/api/predict"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete", "/api/vision/stream", "/api/models/save", "/api/predict", "/api/predict/batch"}:
             self._send_json(404, {"error": "Bu API yolu bulunamadı."})
             return
         if not self._origin_is_allowed(self.headers.get("Origin")):
@@ -526,6 +526,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/models/save":
                 result = save_model(payload.get("model_id"), payload.get("weights"))
+            elif self.path == "/api/predict/batch":
+                result = predict_batch(payload.get("model_id"), payload.get("rows"))
             elif self.path == "/api/predict":
                 result = predict_saved(payload.get("model_id"), payload.get("features") or {})
             elif self.path == "/api/vision/stream":
