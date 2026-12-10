@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs && vitest run test/ui.test.jsx"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -15,7 +15,10 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.5"
+    "happy-dom": "^17.6.3",
+    "vite": "^6.0.5",
+    "vitest": "^3.2.7"
   }
 }

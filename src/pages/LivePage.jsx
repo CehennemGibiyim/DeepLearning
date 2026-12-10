@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { CircleHelp, Monitor, Plus, ShieldCheck, Sparkles, Video } from 'lucide-react';
-import { CopyButton, PageHeading } from '../components/ui.jsx';
+import { CopyButton, PageHeading , EngineOfflineHint} from '../components/ui.jsx';
 import { useLang } from '../i18n.js';
 import { addResult } from '../lib/results.js';
 
-export function LivePage({ onToast }) {
+export function LivePage({ onToast, engine }) {
   const lang = useLang();
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -98,9 +98,9 @@ export function LivePage({ onToast }) {
     finally { setBusy(false); busyRef.current = false; }
   };
 
-  return <><PageHeading eyebrow={lang === 'en' ? 'LIVE MEDIA' : "CANLI MEDYA"} title={lang === 'en' ? 'Video and camera studio' : "Video ve kamera stüdyosu"} description={lang === 'en' ? 'Capture a frame and ask your local vision model. Frames are never written to disk.' : "Kamerandan tek kare yakala, yerel görsel modeline sor. Kareler diske yazılmaz; yalnızca analiz için yerel motora gönderilir."} action={<span className={`runtime-badge ${cameraOn ? 'runtime-on' : ''}`}><i />{cameraOn ? 'Kamera açık' : fileUrl ? `Dosya: ${fileName}` : 'Kamera kapalı'}</span>} />
+  return <><EngineOfflineHint engine={engine} /><PageHeading eyebrow={lang === 'en' ? 'LIVE MEDIA' : "CANLI MEDYA"} title={lang === 'en' ? 'Video and camera studio' : "Video ve kamera stüdyosu"} description={lang === 'en' ? 'Capture a frame and ask your local vision model. Frames are never written to disk.' : "Kamerandan tek kare yakala, yerel görsel modeline sor. Kareler diske yazılmaz; yalnızca analiz için yerel motora gönderilir."} action={<span className={`runtime-badge ${cameraOn ? 'runtime-on' : ''}`}><i />{cameraOn ? 'Kamera açık' : fileUrl ? `Dosya: ${fileName}` : 'Kamera kapalı'}</span>} />
     <div className="live-layout"><div className="video-preview"><div className="preview-top"><span><span className={`status-dot ${cameraOn ? 'online' : ''}`} /> {cameraOn ? 'CANLI' : 'ÖNİZLEME'}</span><span className="preview-actions"><label className="button button-secondary small-button file-label">{lang === 'en' ? 'Choose a video file' : 'Video dosyası seç'}<input type="file" accept="video/*" onChange={chooseVideoFile} hidden /></label>{cameraOn ? <button className="button button-secondary small-button" onClick={stopCamera}>{lang === 'en' ? 'Stop camera' : 'Kamerayı kapat'}</button> : <button className="button button-primary small-button" onClick={startCamera}><Video size={14}/> {lang === 'en' ? 'Start camera' : 'Kamerayı başlat'}</button>}</span></div>
-      <div className="live-stage">{sourceActive ? <video ref={videoRef} src={fileUrl || undefined} autoPlay={!fileUrl} controls={Boolean(fileUrl)} playsInline muted={!fileUrl} className="live-video" aria-label="Video önizlemesi" /> : <div className="preview-center"><div className="video-placeholder-icon"><Video size={26} /></div><h3>{lang === 'en' ? 'Camera off' : 'Kamera kapalı'}</h3><p>Başlattığında tarayıcı senden açık kamera izni ister. Görüntü yalnızca bu cihazda önizlenir.</p><button className="button button-secondary" onClick={startCamera}><Plus size={15} /> {lang === 'en' ? 'Start camera' : 'Kamerayı başlat'}</button></div>}</div>
+      <div className="live-stage">{sourceActive ? <video ref={videoRef} src={fileUrl || undefined} autoPlay={!fileUrl} controls={Boolean(fileUrl)} playsInline muted={!fileUrl} className="live-video" aria-label="Video önizlemesi" /> : <div className="preview-center"><div className="video-placeholder-icon"><Video size={26} /></div><h3>{lang === 'en' ? 'Camera off' : 'Kamera kapalı'}</h3><p>{lang === 'en' ? 'The browser will ask for camera permission. Video is previewed only on this device.' : 'Başlattığında tarayıcı senden açık kamera izni ister. Görüntü yalnızca bu cihazda önizlenir.'}</p><button className="button button-secondary" onClick={startCamera}><Plus size={15} /> {lang === 'en' ? 'Start camera' : 'Kamerayı başlat'}</button></div>}</div>
       <div className="preview-bottom"><span><Monitor size={14} /> {captured ? 'Son kare yakalandı · JPEG' : 'Çıkış: kamera karesi'}</span>{captured && <img src={captured} alt="Yakalanan kare" className="captured-thumb" />}</div></div>
       <div className="pipeline-panel"><div className="panel-title"><div><b>{lang === 'en' ? 'Live analysis' : 'Canlı analiz'}</b><small>{lang === 'en' ? 'Capture frame & ask' : 'Kare yakala ve modele sor'}</small></div><span className={`runtime-badge ${visionModels.length ? 'runtime-on' : ''}`}><i />{visionModels.length ? `${visionModels.length} görsel model` : 'Model yok'}</span></div>
         <label className="vision-label" htmlFor="live-prompt">{lang === 'en' ? 'QUESTION ABOUT THE FRAME' : 'KARE HAKKINDA SORU'}</label><textarea id="live-prompt" className="vision-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} maxLength={4000} />
@@ -111,7 +111,7 @@ export function LivePage({ onToast }) {
         {busy && <div className="vision-loading live-loading"><span className="loading-orb"><Sparkles size={17}/></span><b>{lang === 'en' ? 'Model is examining the frame…' : 'Model kareyi inceliyor…'}</b></div>}
         {answer && <div className="vision-answer live-answer"><div className="answer-model"><span className="model-icon violet"><Sparkles size={16}/></span><span><b>{selectedModel}</b><small>Canlı kare yanıtı{meta?.tokens ? ` · ${meta.tokens} token` : ''}{meta?.durationNs ? ` · ${(meta.durationNs / 1e9).toFixed(1)} sn` : ''}</small></span><span className="answer-copy"><CopyButton text={answer} /></span></div><p>{answer}</p></div>}
         {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
-        <div className="privacy-callout"><ShieldCheck size={15}/><span>Kamera yalnızca izninle açılır, sekmeden ayrıldığında kapatılır. Yakalanan kare diske yazılmaz; analiz sonucu Sonuçlar'a kaydedilir.</span></div>
+        <div className="privacy-callout"><ShieldCheck size={15}/><span>{lang === 'en' ? 'The camera opens only with your permission and closes when you leave the tab. Frames are never written to disk; results are saved to Outputs.' : 'Kamera yalnızca izninle açılır, sekmeden ayrıldığında kapatılır. Yakalanan kare diske yazılmaz; analiz sonucu Sonuçlar’a kaydedilir.'}</span></div>
       </div></div>
   </>;
 }

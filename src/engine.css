@@ -131,3 +131,10 @@ html[data-theme="light"] .toast{background:#ffffff;color:#1d2434;border:1px soli
 .skip-link:focus{left:8px}
 .train-progress{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:9px;color:#aeb6c4;flex-wrap:wrap}
 .train-progress .pull-bar{flex:1;min-width:140px}
+.engine-offline{display:flex;gap:12px;align-items:flex-start;background:#221d33;border:1px solid #4a3f74;border-radius:12px;padding:13px 15px;margin-bottom:14px}
+.engine-offline svg{color:#b3a1ff;flex:none;margin-top:2px}
+.engine-offline b{font-size:11px}.engine-offline p{font-size:9px;color:#9aa3b5;margin:3px 0 6px;line-height:1.5}
+.engine-offline code{background:#14101f;border:1px solid #38306b;border-radius:6px;padding:3px 7px;font-size:10px;color:#d9d2ff}
+.engine-offline .copy-button{margin-left:auto;flex:none}
+html[data-theme="light"] .engine-offline{background:#f1edff;border-color:#cfc2f5}
+html[data-theme="light"] .engine-offline code{background:#fff;color:#4c3a9e;border-color:#d9d0f7}
