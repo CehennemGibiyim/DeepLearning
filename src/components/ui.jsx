@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, Power } from 'lucide-react';
+import { useLang } from '../i18n.js';
 
 export function CopyButton({ text, label = 'Kopyala' }) {
   const [copied, setCopied] = useState(false);
@@ -49,11 +50,19 @@ export function MarkdownText({ text }) {
     }
     return block.split('\n').map((line, li) => {
       const key = `${bi}-${li}`;
-      if (/^#{1,3}\s/.test(line)) return <div key={key} className="md-h">{renderInline(line.replace(/^#{1,3}\s/, ''), key)}</div>;
-      if (/^\s*[-*]\s+/.test(line)) return <div key={key} className="md-li">• {renderInline(line.replace(/^\s*[-*]\s+/, ''), key)}</div>;
+      const heading = line.match(/^(#{1,3})\s+(.*)$/);
+      if (heading) { const Tag = heading[1].length === 1 ? 'h3' : 'h4'; return <Tag key={key} className="md-h">{renderInline(heading[2], key)}</Tag>; }
+      if (/^\s*[-*]\s+/.test(line)) return <div key={key} role="listitem" className="md-li">• {renderInline(line.replace(/^\s*[-*]\s+/, ''), key)}</div>;
       if (/^\s*\d+[.)]\s+/.test(line)) return <div key={key} className="md-li">{renderInline(line, key)}</div>;
       if (!line.trim()) return <div key={key} className="md-gap" />;
       return <div key={key} className="md-line">{renderInline(line, key)}</div>;
     });
   })}</>;
+}
+
+export function EngineOfflineHint({ engine }) {
+  const lang = useLang();
+  if (engine) return null;
+  const en = lang === 'en';
+  return <div className="engine-offline" role="status"><Power size={15} /><div><b>{en ? 'Local engine is off' : 'Yerel motor kapalı'}</b><p>{en ? 'Start it in a terminal inside the project folder, then this screen connects automatically:' : 'Proje klasöründe bir terminalde başlat; bu ekran otomatik bağlanır:'}</p><code>python engine/server.py</code></div><CopyButton text="python engine/server.py" label={en ? 'Copy start command' : 'Başlatma komutunu kopyala'} /></div>;
 }

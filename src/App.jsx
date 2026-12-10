@@ -134,7 +134,7 @@ function App() {
           {page === 'studio' && <StudioPage onToast={toast} onNavigate={setPage} />}
           {page === 'vision' && <VisionPage engine={engine} />}
           {page === 'audio' && <AudioPage engine={engine} />}
-          {page === 'live' && <LivePage onToast={toast} />}
+          {page === 'live' && <LivePage onToast={toast} engine={engine} />}
           {page === 'training' && <TrainingPage onQuick={openQuick} />}
           {page === 'outputs' && <OutputsPage onNavigate={setPage} />}
           {page === 'settings' && <SettingsPage engine={engine} onToast={toast} />}
