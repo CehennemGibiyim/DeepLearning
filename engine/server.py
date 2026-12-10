@@ -13,12 +13,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from typing import Any
 
-from training import train_model, save_model, list_saved_models, predict_saved, predict_batch
+from training import train_model, save_model, list_saved_models, predict_saved, predict_batch, delete_saved_model, rename_saved_model
 import training as _training
 _training.MODEL_DIR = os.environ.get("DERINLIK_MODELS_DIR") or None
 from transcribe import transcribe, whisper_info
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DERINLIK_PORT", "8765"))
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -449,6 +449,25 @@ class RequestHandler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 return
 
+    def _stream_train(self, payload: dict[str, Any]) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        def emit(event) -> None:
+            self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8"))
+            self.wfile.flush()
+        try:
+            result = train_model(payload, progress=lambda e: emit({"type": "progress", **e}))
+            emit({"type": "done", **result})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except (ValueError, LookupError) as exc:
+            try:
+                emit({"type": "error", "error": str(exc)})
+            except Exception:
+                pass
+
     def _stream_vision(self, payload: dict[str, Any]) -> None:
         try:
             events = stream_vision(payload.get("model"), payload.get("prompt"), payload.get("image"), payload.get("mime_type"))
@@ -503,7 +522,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
 
     def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
-        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete", "/api/vision/stream", "/api/models/save", "/api/predict", "/api/predict/batch"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/vision", "/api/train", "/api/transcribe", "/api/pull", "/api/models/delete", "/api/vision/stream", "/api/models/save", "/api/predict", "/api/predict/batch", "/api/train/stream", "/api/models/remove", "/api/models/rename"}:
             self._send_json(404, {"error": "Bu API yolu bulunamadı."})
             return
         if not self._origin_is_allowed(self.headers.get("Origin")):
@@ -526,6 +545,13 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/models/save":
                 result = save_model(payload.get("model_id"), payload.get("weights"))
+            elif self.path == "/api/models/remove":
+                result = delete_saved_model(payload.get("model_id"))
+            elif self.path == "/api/models/rename":
+                result = rename_saved_model(payload.get("model_id"), payload.get("new_id"))
+            elif self.path == "/api/train/stream":
+                self._stream_train(payload)
+                return
             elif self.path == "/api/predict/batch":
                 result = predict_batch(payload.get("model_id"), payload.get("rows"))
             elif self.path == "/api/predict":

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BarChart3, CircleHelp, Clock3, Database, FolderOpen, Gauge, LockKeyhole, Plus, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import { CopyButton, PageHeading } from '../components/ui.jsx';
 import { useLang } from '../i18n.js';
@@ -107,11 +107,12 @@ function SavedModelsPanel({ weights, onToastError }) {
   const maxCount = Math.max(1, ...labelCounts.map(([, c]) => c));
   return <section className="analysis-panel"><div className="vision-panel-heading"><div><b>{lang === 'en' ? 'Saved models & prediction' : 'Kayıtlı modeller ve tahmin'}</b><small>Motor, modelleri ~/.derinlik/models altında saklar (DERINLIK_MODELS_DIR ile değişir)</small></div><button type="button" className="refresh-models" onClick={refresh}>Yenile</button></div>
     <div className="suggest-grid"><input aria-label="Model adı" value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Model adı (örn. sinav-modeli)" /><button type="button" className="button button-primary small-button" onClick={save} disabled={!weights}>Son eğitimi kaydet</button>
-    <select aria-label="Kayıtlı model" className="vision-model-select" value={selected} onChange={(e) => { setSelected(e.target.value); setPrediction(null); }}><option value="">Kayıtlı model seç</option>{saved.map((m) => <option key={m.id} value={m.id}>{m.id} ({m.is_regression ? 'regresyon' : 'sınıflandırma'})</option>)}</select></div>
+    <select aria-label="Kayıtlı model" className="vision-model-select" value={selected} onChange={(e) => { setSelected(e.target.value); setPrediction(null); }}><option value="">Kayıtlı model seç</option>{saved.map((m) => <option key={m.id} value={m.id}>{m.id} ({m.is_regression ? 'regresyon' : 'sınıflandırma'})</option>)}</select>{selected && <><button type="button" className="copy-button" onClick={async () => { const name = window.prompt('Yeni model adı:', selected); if (!name || name.trim() === selected) return; try { const r = await fetch('/api/models/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_id: selected, new_id: name.trim() }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Yeniden adlandırılamadı.'); setMessage(`${d.renamed} → ${d.to}`); setSelected(d.to); refresh(); } catch (err) { setMessage(err.message); } }}>Yeniden adlandır</button><button type="button" className="copy-button" onClick={async () => { if (!window.confirm(`${selected} kalıcı olarak silinsin mi?`)) return; try { const r = await fetch('/api/models/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model_id: selected }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Silinemedi.'); setMessage(`${d.deleted} silindi.`); setSelected(''); refresh(); } catch (err) { setMessage(err.message); } }}>Modeli sil</button></>}</div>
     {current && <div className="suggest-grid" style={{ marginTop: 9 }}>{current.features.map((f) => <label key={f}><span>{f.toUpperCase()}</span><input type="number" step="any" aria-label={f} value={inputs[f] ?? ''} onChange={(e) => setInputs({ ...inputs, [f]: e.target.value })} /></label>)}<button type="button" className="button button-primary small-button" onClick={predict}>{lang === 'en' ? 'Predict' : 'Tahmin yap'}</button></div>}
     {prediction && <p className="result-note" role="status">Tahmin: <b>{String(prediction.prediction)}</b>{prediction.probabilities ? ` · ${Object.entries(prediction.probabilities).map(([k, v]) => `${k}: %${Math.round(v * 100)}`).join(' · ')}` : ''} · Sonuçlar'a kaydedildi</p>}
     {message && <p className="result-note">{message}</p>}
     {current && <div className="suggest-grid" style={{ marginTop: 9 }}><label><span>{lang === 'en' ? 'BATCH PREDICTION CSV (feature columns)' : 'TOPLU TAHMİN CSV (özellik sütunlarıyla)'}</span><input type="file" accept=".csv,text/csv" aria-label="Toplu tahmin CSV dosyası" onChange={runBatch} /></label>{batchSummary && <p className="result-note" role="status">{batchSummary}</p>}</div>}
+    {selected && modelHistory.length > 1 && <div className="importance-list"><span>{lang === 'en' ? 'PREDICTIONS OVER TIME' : 'ZAMAN İÇİNDE TAHMİNLER'} (son {Math.min(30, modelHistory.length)})</span><svg viewBox="0 0 300 60" role="img" aria-label="Zaman içinde tahminler" preserveAspectRatio="none" style={{ width: '100%', height: 60 }}>{(() => { const seq = [...modelHistory].slice(0, 30).reverse(); const labels = [...new Set(seq.map((h) => h.prediction))]; return seq.map((h, i) => { const y = labels.length > 1 ? 8 + (labels.indexOf(h.prediction) / (labels.length - 1)) * 44 : 30; return <circle key={i} cx={6 + (i / Math.max(1, seq.length - 1)) * 288} cy={y} r="3" fill="#9878ff"><title>{`${h.prediction} · ${new Date(h.at).toLocaleString()}`}</title></circle>; }); })()}</svg><small>{[...new Set(modelHistory.map((h) => h.prediction))].join(' · ')}</small></div>}
     {selected && labelCounts.length > 0 && <div className="importance-list"><span>{lang === 'en' ? 'PREDICTION HISTORY' : 'TAHMİN GEÇMİŞİ'} — {selected.toUpperCase()} ({modelHistory.length} {lang === 'en' ? 'predictions' : 'tahmin'})</span>{labelCounts.map(([label, count]) => <div key={label} className="importance-row"><b>{label}</b><div className="pull-bar"><i style={{ width: `${(count / maxCount) * 100}%` }} /></div><small>{count} {lang === 'en' ? 'times' : 'kez'}</small></div>)}</div>}
     {!saved.length && <p className="result-note">{lang === 'en' ? 'No saved models yet. Train with the local engine and press Save.' : 'Henüz kayıtlı model yok. Yerel motorda eğitim yapıp "Son eğitimi kaydet"e bas.'}</p>}
   </section>;
@@ -125,6 +126,8 @@ export function TrainingPage({ onQuick }) {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [running, setRunning] = useState(false);
+  const [trainProgress, setTrainProgress] = useState(null);
+  const trainAbortRef = useRef(null);
   const [mode, setMode] = useState('engine');
   const [epochs, setEpochs] = useState(60);
   const [hiddenUnits, setHiddenUnits] = useState(8);
@@ -238,20 +241,41 @@ export function TrainingPage({ onQuick }) {
 
 
   const runEngineExperiment = async () => {
-    setError(''); setResult(null);
+    setError(''); setResult(null); setTrainProgress(null);
     if (!data.length) { setError('Önce bir veri seti yükle.'); return; }
     if (!target) { setError('Bir hedef sütun seç.'); return; }
     setRunning(true);
+    const controller = new AbortController();
+    trainAbortRef.current = controller;
     try {
-      const response = await fetch('/api/train', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: data, target, epochs: Number(epochs), hidden_units: Number(hiddenUnits), learning_rate: Number(learningRate), test_size: Number(testSize) }) });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Eğitim tamamlanamadı. Yerel motor çalışıyor mu? (python engine/server.py)');
+      const response = await fetch('/api/train/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal, body: JSON.stringify({ rows: data, target, epochs: Number(epochs), hidden_units: Number(hiddenUnits), learning_rate: Number(learningRate), test_size: Number(testSize) }) });
+      if (!response.ok || !response.body) { const payload = await response.json().catch(() => ({})); throw new Error(payload.error || 'Eğitim tamamlanamadı. Yerel motor çalışıyor mu? (python engine/server.py)'); }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = ''; let payload = null;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (value) buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n'); buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const event = JSON.parse(line);
+          if (event.type === 'progress') setTrainProgress(event);
+          else if (event.type === 'done') payload = event;
+          else if (event.type === 'error') throw new Error(event.error || 'Eğitim hatası.');
+        }
+        if (done) break;
+      }
+      if (!payload) throw new Error('Eğitim sonucu alınamadı.');
       const summary = { taskType: payload.task_type, target: payload.target, features: payload.features, train: payload.train_rows, test: payload.test_rows, knn: payload.metrics, base: payload.baseline, fileName: fileName || 'örnek veri', modelName: `${payload.model} · yerel motor`, lossHistory: payload.loss_history, confusion: payload.confusion, cv: payload.cross_validation, weights: payload.model_weights, predictions: payload.test_predictions, importance: payload.feature_importance };
       setResult(summary);
       addResult({ type: 'training', model: `${payload.model} · ${payload.task_type}`, prompt: `${summary.fileName} · hedef: ${payload.target} · ${payload.epochs} epoch`, content: `${payload.model}: ${payload.metrics.primary} (${payload.metrics.detail})\nBaz model: ${payload.baseline.primary} (${payload.baseline.detail})\nEğitim: ${payload.train_rows} · Test: ${payload.test_rows} · Son kayıp: ${payload.final_loss}`, fileName: summary.fileName });
-    } catch (err) { setError(err.message || 'Yerel motora ulaşılamadı.'); }
-    finally { setRunning(false); }
+    } catch (err) {
+      if (err.name === 'AbortError') setError('Eğitim kullanıcı tarafından iptal edildi.');
+      else setError(err.message || 'Yerel motora ulaşılamadı.');
+    } finally { setRunning(false); setTrainProgress(null); trainAbortRef.current = null; }
   };
+  const cancelTraining = () => { trainAbortRef.current?.abort(); };
 
 
   const runClustering = () => {
@@ -313,6 +337,7 @@ export function TrainingPage({ onQuick }) {
       <label className="vision-label">TEST ORANI: %{Math.round(Number(testSize) * 100)}</label><input type="range" min="0.1" max="0.5" step="0.05" value={testSize} onChange={(e) => setTestSize(e.target.value)} aria-label="Test oranı" className="split-range" />
       {mode === 'engine' && <div className="hyper-grid"><label><span>EPOCH</span><input type="number" min="1" max="300" value={epochs} onChange={(e) => setEpochs(e.target.value)} /></label><label><span>GİZLİ BİRİM</span><input type="number" min="1" max="64" value={hiddenUnits} onChange={(e) => setHiddenUnits(e.target.value)} /></label><label><span>ÖĞRENME ORANI</span><input type="number" min="0.001" max="1" step="0.01" value={learningRate} onChange={(e) => setLearningRate(e.target.value)} /></label></div>}
       <button type="button" className="button button-primary vision-submit" onClick={mode === 'engine' ? runEngineExperiment : runExperiment} disabled={running || !target}><Zap size={15}/>{running ? 'Deney çalışıyor…' : mode === 'engine' ? 'Yerel motorda eğit' : 'kNN deneyini çalıştır'}</button>
+      {mode === 'engine' && running && trainProgress && <div className="train-progress" role="status"><div className="pull-bar"><i style={{ width: `${Math.round((trainProgress.epoch / trainProgress.epochs) * 100)}%` }} /></div><span>Epoch {trainProgress.epoch}/{trainProgress.epochs} · kayıp {trainProgress.loss}</span><button type="button" className="copy-button" onClick={cancelTraining}>Eğitimi iptal et</button></div>}
       <div className="vision-local-note"><ShieldCheck size={14}/><span>Deney tamamen tarayıcıda çalışır: %80 eğitim / %20 test, standartlaştırılmış özelliklerle k=5 kNN ve baz model karşılaştırması. Sonuç Sonuçlar ekranına kaydedilir.</span></div></>}
       {error && <div className="chat-error"><CircleHelp size={15}/><span>{error}</span><button onClick={() => setError('')} aria-label="Uyarıyı kapat"><X size={14}/></button></div>}
     </section>

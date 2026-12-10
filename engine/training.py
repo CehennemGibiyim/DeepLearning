@@ -28,7 +28,7 @@ def _is_number(value: Any) -> bool:
     return False
 
 
-def train_model(payload: dict[str, Any]) -> dict[str, Any]:
+def train_model(payload: dict[str, Any], progress=None) -> dict[str, Any]:
     rows = payload.get("rows")
     target = payload.get("target")
     if not isinstance(rows, list) or not rows:
@@ -151,6 +151,7 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
     loss_history: list[float] = []
     n = len(x_train)
     for _epoch in range(epochs):
+        _epoch_index = _epoch
         gw1 = [[0.0] * hidden for _ in range(in_dim)]
         gb1 = [0.0] * hidden
         gw2 = [[0.0] * out_dim for _ in range(hidden)]
@@ -187,6 +188,8 @@ def train_model(payload: dict[str, Any]) -> dict[str, Any]:
         for k in range(out_dim):
             b2[k] -= step * gb2[k]
         loss_history.append(total_loss / n)
+        if progress is not None:
+            progress({"epoch": _epoch_index + 1, "epochs": epochs, "loss": round(total_loss / n, 6)})
 
     def predict(x):
         _h, _raw, out = forward(x)
@@ -395,3 +398,24 @@ def predict_batch(model_id: str, rows: list) -> dict:
         predictions.append({"row": index + 1, "prediction": result["prediction"],
                             **({"probabilities": result["probabilities"]} if "probabilities" in result else {})})
     return {"model_id": model_id, "count": len(predictions), "predictions": predictions}
+
+
+def delete_saved_model(model_id: str) -> dict:
+    import os
+    path = _model_path(model_id)
+    if not os.path.isfile(path):
+        raise LookupError("Silinecek kayıtlı model bulunamadı.")
+    os.remove(path)
+    return {"deleted": model_id}
+
+
+def rename_saved_model(model_id: str, new_id: str) -> dict:
+    import os
+    src = _model_path(model_id)
+    dst = _model_path(new_id)
+    if not os.path.isfile(src):
+        raise LookupError("Yeniden adlandırılacak model bulunamadı.")
+    if os.path.exists(dst):
+        raise ValueError("Bu isimde bir model zaten var.")
+    os.replace(src, dst)
+    return {"renamed": model_id, "to": new_id}

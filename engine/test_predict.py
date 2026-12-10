@@ -47,6 +47,24 @@ class PredictTests(unittest.TestCase):
         with self.assertRaisesRegex(LookupError, "bulunamadı"):
             training.predict_saved("yok-model", {"onemli": 1, "gurultu": 2})
 
+    def test_delete_and_rename(self):
+        self._train_and_save()
+        training.rename_saved_model("test-model", "yeni-model")
+        self.assertEqual([m["id"] for m in training.list_saved_models()], ["yeni-model"])
+        with self.assertRaisesRegex(ValueError, "zaten var"):
+            training.rename_saved_model("yeni-model", "yeni-model")
+        training.delete_saved_model("yeni-model")
+        self.assertEqual(training.list_saved_models(), [])
+        with self.assertRaisesRegex(LookupError, "bulunamadı"):
+            training.delete_saved_model("yeni-model")
+
+    def test_progress_callback_reports_epochs(self):
+        seen = []
+        rows = [{"a": 1, "b": 0, "y": "x"}, {"a": 0, "b": 1, "y": "z"}] * 6
+        training.train_model({"rows": rows, "target": "y", "epochs": 3, "hidden_units": 3}, progress=seen.append)
+        self.assertEqual([e["epoch"] for e in seen], [1, 2, 3])
+        self.assertIn("loss", seen[-1])
+
     def test_bad_model_id_rejected(self):
         with self.assertRaisesRegex(ValueError, "kimliği"):
             training.save_model("../kotu", {"w1": [], "features": []})
