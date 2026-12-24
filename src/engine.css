@@ -138,3 +138,8 @@ html[data-theme="light"] .toast{background:#ffffff;color:#1d2434;border:1px soli
 .engine-offline .copy-button{margin-left:auto;flex:none}
 html[data-theme="light"] .engine-offline{background:#f1edff;border-color:#cfc2f5}
 html[data-theme="light"] .engine-offline code{background:#fff;color:#4c3a9e;border-color:#d9d0f7}
+.spark-axis{display:flex;justify-content:space-between;gap:10px;font-size:8px;color:#8b93a8;margin-top:3px}
+.spark-legend{display:block;margin-top:2px}
+html[data-theme="light"] .spark-axis{color:#5f6b85}
+.low-confidence{color:#f5c46a;background:#3a2f1b;border-radius:8px;padding:6px 10px;font-size:9px}
+html[data-theme="light"] .low-confidence{color:#7a4d00;background:#fff3d6}
