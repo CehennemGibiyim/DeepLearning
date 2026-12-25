@@ -151,3 +151,5 @@ html[data-theme="light"] .low-confidence{color:#7a4d00;background:#fff3d6}
 html[data-theme="light"] .offline-banner{background:#fdeeda;border-color:#f0c96d;color:#5c3d10}
 html[data-theme="light"] .offline-banner b{color:#7a4a08}
 html[data-theme="light"] .offline-banner svg{color:#c17f13}
+.models-total{display:block;margin-top:2px;font-size:8px;color:#7d8699;letter-spacing:.06em;text-transform:uppercase}
+html[data-theme="light"] .models-total{color:#5f6b85}

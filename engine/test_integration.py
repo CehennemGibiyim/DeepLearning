@@ -115,6 +115,54 @@ class EngineHttpTests(unittest.TestCase):
         self.assertEqual(status, 200, pred)
         self.assertEqual(pred["prediction"], "evet")
 
+    def test_saved_models_size_and_list(self):
+        rows = []
+        for i in range(20):
+            rows.append({"onemli": 9, "gurultu": i % 3, "sinif": "evet"})
+            rows.append({"onemli": 0, "gurultu": i % 3, "sinif": "hayir"})
+        status, trained = self.post("/api/train", {"rows": rows, "target": "sinif", "epochs": 10, "hidden_units": 4})
+        self.assertEqual(status, 200)
+        status, saved = self.post("/api/models/save", {"model_id": "it-size", "weights": trained["model_weights"]})
+        self.assertEqual(status, 200, saved)
+        with urllib.request.urlopen(f"{BASE}/api/saved-models", timeout=5) as resp:
+            listed = json.loads(resp.read())
+        self.assertGreater(listed["total_bytes"], 0)
+        ids = [m["id"] for m in listed["models"]]
+        self.assertIn("it-size", ids)
+        entry = next(m for m in listed["models"] if m["id"] == "it-size")
+        self.assertGreater(entry["size_bytes"], 0)
+
+    def test_models_rename_and_remove(self):
+        rows = []
+        for i in range(20):
+            rows.append({"onemli": 9, "gurultu": i % 3, "sinif": "evet"})
+            rows.append({"onemli": 0, "gurultu": i % 3, "sinif": "hayir"})
+        status, trained = self.post("/api/train", {"rows": rows, "target": "sinif", "epochs": 10, "hidden_units": 4})
+        self.assertEqual(status, 200)
+        status, saved = self.post("/api/models/save", {"model_id": "it-lifecycle", "weights": trained["model_weights"]})
+        self.assertEqual(status, 200, saved)
+        status, renamed = self.post("/api/models/rename", {"model_id": "it-lifecycle", "new_id": "it-lifecycle-renamed"})
+        self.assertEqual(status, 200, renamed)
+        self.assertEqual(renamed["to"], "it-lifecycle-renamed")
+        status, removed = self.post("/api/models/remove", {"model_id": "it-lifecycle-renamed"})
+        self.assertEqual(status, 200, removed)
+        self.assertEqual(removed["deleted"], "it-lifecycle-renamed")
+
+    def test_predict_batch_roundtrip(self):
+        rows = []
+        for i in range(20):
+            rows.append({"onemli": 9, "gurultu": i % 3, "sinif": "evet"})
+            rows.append({"onemli": 0, "gurultu": i % 3, "sinif": "hayir"})
+        status, trained = self.post("/api/train", {"rows": rows, "target": "sinif", "epochs": 10, "hidden_units": 4})
+        self.assertEqual(status, 200)
+        status, saved = self.post("/api/models/save", {"model_id": "it-batch", "weights": trained["model_weights"]})
+        self.assertEqual(status, 200, saved)
+        status, batch = self.post("/api/predict/batch", {"model_id": "it-batch", "rows": [{"onemli": 9, "gurultu": 1}, {"onemli": 0, "gurultu": 2}]})
+        self.assertEqual(status, 200, batch)
+        self.assertEqual(batch["count"], 2)
+        self.assertEqual(batch["predictions"][0]["prediction"], "evet")
+        self.assertEqual(batch["predictions"][1]["prediction"], "hayir")
+
 
 if __name__ == "__main__":
     unittest.main()

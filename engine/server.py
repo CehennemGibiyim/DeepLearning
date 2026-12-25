@@ -393,7 +393,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, health())
             return
         if self.path == "/api/saved-models":
-            self._send_json(200, {"models": list_saved_models()})
+            models = list_saved_models()
+            self._send_json(200, {"models": models, "total_bytes": sum(m.get("size_bytes", 0) for m in models)})
             return
         if self.path == "/api/models":
             models = local_models()
