@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Check, Copy, Power } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Copy, Power, Globe } from 'lucide-react';
 import { useLang } from '../i18n.js';
 
 export function CopyButton({ text, label = 'Kopyala' }) {
@@ -65,4 +65,20 @@ export function EngineOfflineHint({ engine }) {
   if (engine) return null;
   const en = lang === 'en';
   return <div className="engine-offline" role="status"><Power size={15} /><div><b>{en ? 'Local engine is off' : 'Yerel motor kapalı'}</b><p>{en ? 'Start it in a terminal inside the project folder, then this screen connects automatically:' : 'Proje klasöründe bir terminalde başlat; bu ekran otomatik bağlanır:'}</p><code>python engine/server.py</code></div><CopyButton text="python engine/server.py" label={en ? 'Copy start command' : 'Başlatma komutunu kopyala'} /></div>;
+}
+
+export function OfflineBanner({ lang, engine }) {
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' ? !navigator.onLine : false);
+  useEffect(() => {
+    const sync = () => setOffline(!navigator.onLine);
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => { window.removeEventListener('online', sync); window.removeEventListener('offline', sync); };
+  }, []);
+  if (!offline) return null;
+  return <div className="offline-banner" role="status" aria-live="polite">
+    <Power size={15} />
+    <div><b>{lang === 'en' ? 'Offline mode' : 'Çevrimdışı mod'}</b><span>{lang === 'en' ? 'Internet connection is lost. The interface runs from the service worker; real model replies need the local engine — it may still reach 127.0.0.1.' : 'İnternet bağlantısı kesildi. Arayüz servis işçisinden çalışıyor; gerçek model yanıtları için yerel motor gerekiyor — hâlâ 127.0.0.1 üzerinden erişebilir.'}</span></div>
+    {!engine ? <CopyButton text="python engine/server.py" label={lang === 'en' ? 'Copy start command' : 'Başlatma komutunu kopyala'} /> : null}
+  </div>;
 }

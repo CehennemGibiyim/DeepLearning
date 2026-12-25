@@ -39,3 +39,21 @@ export function useLang() {
   }, []);
   return lang;
 }
+// offline banner strings are added via the STRINGS extension below
+export const OFFLINE_STRINGS = {
+  tr: {
+    offlineTitle: 'Bağlantı yok',
+    offlineBody: 'İnternet bağlantısı kesildi; uygulamayı çevrimdışı çalıştırıyor. Motorsa hâlâ yerelde çalışabilir.',
+    connEngine: 'Yerel servis',
+    connReady: 'Model hazır', connApi: 'API hazır', offlineChip: 'Çevrimdışı',
+  },
+  en: {
+    offlineTitle: 'Offline',
+    offlineBody: 'Internet connection was lost; the app is running offline. The engine can still work locally.',
+    connEngine: 'Local service',
+    connReady: 'Model ready', connApi: 'API ready', offlineChip: 'Offline',
+  },
+};
+export function offlineT(key, lang) {
+  return (OFFLINE_STRINGS[lang] ?? OFFLINE_STRINGS.tr)[key] ?? OFFLINE_STRINGS.tr[key] ?? key;
+}

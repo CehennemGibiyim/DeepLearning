@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, act, waitFor } from '@testing-library/react';
 import { afterEach } from 'vitest';
 afterEach(() => cleanup());
 import { CopyButton, EngineOfflineHint, MarkdownText } from '../src/components/ui.jsx';
@@ -31,5 +31,34 @@ describe('ui components', () => {
     expect(screen.getByRole('heading', { name: 'Başlık' })).toBeTruthy();
     expect(screen.getByText('kalın').tagName).toBe('STRONG');
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+});
+
+describe('offline banner', () => {
+  it('shows when navigator is offline and hides when online', async () => {
+    const { OfflineBanner } = await import('../src/components/ui.jsx');
+    const originalOnLine = navigator.onLine;
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    const { rerender } = render(<OfflineBanner lang="en" engine={null} />);
+    expect(screen.getByText('Offline mode')).toBeTruthy();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    rerender(<OfflineBanner lang="en" engine={{ version: '1.0.0' }} />);
+    await waitFor(() => expect(screen.queryByText('Offline mode')).toBeNull());
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: originalOnLine });
+  });
+});
+
+describe('lang propagation', () => {
+  it('useLang re-renders on the derinlik-lang event', async () => {
+    const { useLang } = await import('../src/i18n.js');
+    const Probe = () => { const lang = useLang(); return <p>lang:{lang}</p>; };
+    render(<Probe />);
+    expect(screen.getByText('lang:tr')).toBeTruthy();
+    localStorage.setItem('derinlik-lang', 'en');
+    await act(async () => { window.dispatchEvent(new Event('derinlik-lang')); });
+    expect(screen.getByText('lang:en')).toBeTruthy();
+    localStorage.setItem('derinlik-lang', 'tr');
+    window.dispatchEvent(new Event('derinlik-lang'));
   });
 });
