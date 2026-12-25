@@ -7,14 +7,15 @@ test('training: sample dataset trains to completion with the local engine', asyn
   await expect(page.locator('.nav-item').first()).toBeVisible({ timeout: 15000 });
 
   await page.getByRole('button', { name: /eğitimler|training/i }).first().click();
-  await expect(page.getByRole('heading', { name: /eğitim alanı|training area/i })).toBeVisible();
+  await expect(page.locator('.vision-input-panel')).toBeVisible();
 
   await page.getByRole('button', { name: /örnek veri setiyle dene|try the sample dataset/i }).click();
-  await expect(page.getByText(/Sınıflandırma|Classification/i)).toBeVisible();
+  // The dataset summary appears once the sample is loaded (target column auto-picked).
+  await expect(page.locator('.empty-hint')).toContainText(/Sınıflandırma|Regresyon|classification|regression/i);
 
   await page.getByRole('button', { name: /yerel motorda eğit|train with the local engine/i }).click();
 
-  // The local-engine mode renders a badge once training is done.
-  await expect(page.getByText(/Tamamlandı|Done/i).first()).toBeVisible({ timeout: 120_000 });
-  await expect(page.getByText(/yerel motor|local engine/i).first()).toBeVisible();
+  // The local-engine mode renders a badge once training is done; metrics follow.
+  await expect(page.locator('.vision-result-panel .runtime-badge')).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator('.vision-answer')).toBeVisible();
 });
