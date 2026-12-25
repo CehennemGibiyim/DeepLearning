@@ -164,5 +164,25 @@ class EngineHttpTests(unittest.TestCase):
         self.assertEqual(batch["predictions"][1]["prediction"], "hayir")
 
 
+    def test_evidence_saved_with_model(self):
+        rows = []
+        for i in range(20):
+            rows.append({"onemli": 9, "gurultu": i % 3, "sinif": "evet"})
+            rows.append({"onemli": 0, "gurultu": i % 3, "sinif": "hayir"})
+        status, trained = self.post("/api/train", {"rows": rows, "target": "sinif", "epochs": 10, "hidden_units": 4})
+        self.assertEqual(status, 200)
+        evidence = {"version": 1, "kind": "training-evidence", "modelId": "it-evidence", "split": {"train": 24, "test": 16}, "metrics": {"primary": "Doğruluk %100.0", "detail": "16/16 test örneği doğru"}}
+        status, saved = self.post("/api/models/save", {"model_id": "it-evidence", "weights": trained["model_weights"], "evidence": evidence})
+        self.assertEqual(status, 200, saved)
+        self.assertTrue(saved["evidence"])
+        with urllib.request.urlopen(f"{BASE}/api/saved-models", timeout=5) as resp:
+            listed = json.loads(resp.read())
+        entry = next(m for m in listed["models"] if m["id"] == "it-evidence")
+        self.assertTrue(entry["has_evidence"])
+        status, pred = self.post("/api/predict", {"model_id": "it-evidence", "features": {"onemli": 9, "gurultu": 1}})
+        self.assertEqual(status, 200, pred)
+        self.assertEqual(pred["prediction"], "evet")
+
+
 if __name__ == "__main__":
     unittest.main()

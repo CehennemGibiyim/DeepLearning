@@ -67,7 +67,7 @@ textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px
 .suggest-grid label{display:grid;gap:4px}.suggest-grid label span{font-size:7px;letter-spacing:.7px;color:#9aa1ad;font-weight:700}
 html.reduce-motion *{animation:none!important;transition:none!important}
 html.compact-ui .page-wrap{padding-top:18px} html.compact-ui .result-card,html.compact-ui .status-card{padding:9px}
-html[data-accent="blue"] .button-primary{background:#4f7de0} html[data-accent="green"] .button-primary{background:#2e9e77}
+html[data-accent="blue"] .button-primary{background:#3a5cc4} html[data-accent="green"] .button-primary{background:#1d7a5c}
 html[data-accent="blue"] .copy-button{color:#9fc0ff} html[data-accent="green"] .copy-button{color:#8fe0bd}
 .chat-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:9px 11px;border-top:1px solid #292e39;background:#10141b}
 .chat-tools-label{font-size:7px;letter-spacing:.7px;color:#9aa1ad;font-weight:700;display:flex;gap:5px;align-items:center}
@@ -110,7 +110,7 @@ html[data-theme="light"] p,html[data-theme="light"] small,html[data-theme="light
 html[data-theme="light"] b,html[data-theme="light"] .result-content,html[data-theme="light"] .md-wrap{color:#232c40}
 html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:#ffffff!important;color:#1d2434!important;border-color:#ccd4e2!important}
 html[data-theme="light"] .button-secondary,html[data-theme="light"] .copy-button{background:#f2f4fa!important;color:#3c4a63!important;border-color:#ccd4e2!important}
-html[data-theme="light"] .connection-chip,html[data-theme="light"] .search-box{background:#ffffff;border-color:#dfe4ef;color:#4c576e}
+html[data-theme="light"] .connection-chip,html[data-theme="light"] .search-box{background:#ffffff;border-color:#dfe4ef;color:#4c576e} html[data-theme="light"] .eyebrow{color:#5b3df0!important}
 .chat-tools-sub input,.chat-tools-sub select{height:28px;background:#171b24;color:#d8dbe3;border:1px solid #303642;border-radius:6px;padding:0 7px;font-size:8px}
 .chat-slash-hint{font-size:8px;color:#79818f}
 .compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:10px 11px;border-top:1px solid #292e39;background:#0e1219}
