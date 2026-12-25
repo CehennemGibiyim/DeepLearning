@@ -350,7 +350,8 @@ def list_saved_models() -> list:
                 try:
                     with open(os.path.join(base, name), encoding="utf-8") as fh:
                         data = _json.load(fh)
-                    out.append({"id": name[:-5], "features": data.get("features", []), "labels": data.get("labels"), "is_regression": bool(data.get("is_regression"))})
+                    path = os.path.join(base, name)
+                    out.append({"id": name[:-5], "features": data.get("features", []), "labels": data.get("labels"), "is_regression": bool(data.get("is_regression")), "size_bytes": os.path.getsize(path)})
                 except (OSError, ValueError):
                     continue
     return out
