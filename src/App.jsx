@@ -12,6 +12,7 @@ const StudioPage = lazy(() => import('./pages/StudioPage.jsx').then((m) => ({ de
 const LivePage = lazy(() => import('./pages/LivePage.jsx').then((m) => ({ default: m.LivePage })));
 const TrainingPage = lazy(() => import('./pages/TrainingPage.jsx').then((m) => ({ default: m.TrainingPage })));
 const OutputsPage = lazy(() => import('./pages/OutputsPage.jsx').then((m) => ({ default: m.OutputsPage })));
+import { OfflineBanner } from './components/ui.jsx';
 import { SettingsPage, applyAppearance } from './pages/SettingsPage.jsx';
 const HelpPage = lazy(() => import('./pages/HelpPage.jsx').then((m) => ({ default: m.HelpPage })));
 
@@ -82,9 +83,9 @@ function App() {
   return (
     <div className="app-shell">
       <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-        <button className="brand" onClick={() => { setPage('home'); setMenuOpen(false); }} aria-label="Ana sayfa">
+        <button className="brand" onClick={() => { setPage('home'); setMenuOpen(false); }} aria-label={lang === 'en' ? 'Home' : 'Ana sayfa'}>
           <span className="brand-mark"><span /><span /><span /><span /></span>
-          <span className="brand-copy"><b>derinlik</b><small>AI çalışma alanı</small></span>
+          <span className="brand-copy"><b>derinlik</b><small>{lang === 'en' ? 'AI workspace' : 'AI çalışma alanı'}</small></span>
         </button>
         <div className="workspace-switcher">
           <div className="workspace-avatar">D</div>
@@ -106,8 +107,8 @@ function App() {
         <div className="sidebar-bottom">
           <div className="local-card">
             <div className="local-card-top"><span className={`status-dot ${engine ? 'online' : ''}`} /><span>{tr('localEngine', lang)}</span><span className={`offline-pill ${engine ? 'online-pill' : ''}`}>{engine ? tr('ready', lang) : tr('offline', lang)}</span></div>
-            <p>{engine ? (engine.ollama?.available ? `${engine.ollama.models.length} yerel model bulundu.` : 'API hazır; Ollama modeli bekleniyor.') : 'Yerel API kapalı. Kurulum için ayarları aç.'}</p>
-            <button onClick={() => setPage('settings')}>Kurulumu görüntüle <ArrowRight size={13} /></button>
+            <p>{engine ? (lang === 'en' ? (engine.ollama?.available ? `${engine.ollama.models.length} local models found.` : 'API ready; waiting for an Ollama model.') : (engine.ollama?.available ? `${engine.ollama.models.length} yerel model bulundu.` : 'API hazır; Ollama modeli bekleniyor.')) : (lang === 'en' ? 'Local API is off. Open settings for setup.' : 'Yerel API kapalı. Kurulum için ayarları aç.')}</p>
+            <button onClick={() => setPage('settings')}>{lang === 'en' ? 'Open setup' : 'Kurulumu görüntüle'} <ArrowRight size={13} /></button>
           </div>
           <button className="help-link" onClick={() => { setPage('help'); setMenuOpen(false); }}><CircleHelp size={16} /> {tr('help', lang)}</button>
           <div className="profile-row"><div className="profile-avatar">K</div><div><b>{tr('user', lang)}</b><span>{tr('localAccount', lang)}</span></div><MoreHorizontal size={18} className="muted-icon" /></div>
@@ -116,18 +117,19 @@ function App() {
 
       <main className="main-area">
         <header className="topbar">
-          <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menüyü aç"><Layers3 size={19} /></button>
+          <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label={lang === 'en' ? 'Open menu' : 'Menüyü aç'}><Layers3 size={19} /></button>
           <div className="breadcrumbs"><span>{tr('workspace', lang)}</span><ChevronRight size={14} /><b>{current.label}</b></div>
           <div className="topbar-actions">
-            <div className="connection-chip"><span className={`status-dot ${engine ? 'online' : ''}`} /> Yerel servis <b className={engine ? 'online-label' : ''}>{engine ? (engine.ollama?.available ? 'Model hazır' : 'API hazır') : 'Çevrimdışı'}</b></div>
+            <div className="connection-chip"><span className={`status-dot ${engine ? 'online' : ''}`} /> {lang === 'en' ? 'Local service' : 'Yerel servis'} <b className={engine ? 'online-label' : ''}>{engine ? (engine.ollama?.available ? (lang === 'en' ? 'Model ready' : 'Model hazır') : (lang === 'en' ? 'API ready' : 'API hazır')) : (lang === 'en' ? 'Offline' : 'Çevrimdışı')}</b></div>
             <button className="icon-button" title="Yerel API bağlantı durumu" onClick={() => setPage('settings')}><ShieldCheck size={17} /></button>
             <button className="avatar-small" onClick={() => setPage('settings')}>K</button>
           </div>
         </header>
 
-        <a className="skip-link" href="#page-content">İçeriğe atla</a>
+        <OfflineBanner lang={lang} engine={engine} />
+        <a className="skip-link" href="#page-content">{lang === 'en' ? 'Skip to content' : 'İçeriğe atla'}</a>
         <div className="page-wrap" id="page-content">
-          <Suspense fallback={<div className="empty-state-card" role="status">Yükleniyor…</div>}>{page === 'home' && <HomePage engine={engine} onNavigate={setPage} onQuick={openQuick} onToast={toast} lang={lang} />}
+          <Suspense fallback={<div className="empty-state-card" role="status">{lang === 'en' ? 'Loading…' : 'Yükleniyor…'}</div>}>{page === 'home' && <HomePage engine={engine} onNavigate={setPage} onQuick={openQuick} onToast={toast} lang={lang} />}
           {page === 'library' && <LibraryPage query={query} setQuery={setQuery} category={category} setCategory={setCategory} models={filteredModels} installedModels={engine?.ollama?.models ?? []} onNavigate={setPage} onToast={toast} />}
           {page === 'quick' && <QuickPage task={quickTask} setTask={setQuickTask} step={quickStep} setStep={setQuickStep} onToast={toast} engine={engine} onNavigate={setPage} />}
           {page === 'chat' && <ChatPage engine={engine} onToast={toast} />}
@@ -141,8 +143,8 @@ function App() {
           {page === 'help' && <HelpPage />}</Suspense>
         </div>
       </main>
-      {menuOpen && <button className="mobile-scrim" onClick={() => setMenuOpen(false)} aria-label="Menüyü kapat" />}
-      {notice && <div className="toast" role="status" aria-live="polite"><Check size={16} />{notice}<button onClick={() => setNotice('')} aria-label="Kapat"><X size={15} /></button></div>}
+      {menuOpen && <button className="mobile-scrim" onClick={() => setMenuOpen(false)} aria-label={lang === 'en' ? 'Close menu' : 'Menüyü kapat'} />}
+      {notice && <div className="toast" role="status" aria-live="polite"><Check size={16} />{notice}<button onClick={() => setNotice('')} aria-label={lang === 'en' ? 'Close' : 'Kapat'}><X size={15} /></button></div>}
     </div>
   );
 }

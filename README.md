@@ -19,6 +19,10 @@ Arayüzde Genel Bakış, Model Kütüphanesi, Hızlı İşlem sihirbazı, AI St�
 
 Python yerel motoru (v0.10) standart kütüphane ile `/api/health`, `/api/models`, `/api/models/delete`, `/api/pull` (akışlı indirme), `/api/chat`, `/api/chat/stream`, `/api/vision`, `/api/vision/stream`, `/api/train`, `/api/train/stream` (epoch bazında NDJSON ilerleme), `/api/transcribe`, `/api/saved-models`, `/api/models/save`, `/api/models/remove`, `/api/models/rename`, `/api/predict`, `/api/predict/batch` ve `/api/transcribe` uç noktalarını sunar. Uygulama PWA olarak kurulabilir ve çevrimdışı açılabilir (model çalışması için yerel motor gerekir). Sohbet akışlı (NDJSON) çalışır, önceki mesajları bağlam olarak gönderir; konuşma geçmişi yalnızca tarayıcının yerel depolamasında saklanır. Metin ve görsel istekleri yalnızca bilgisayarda kurulu Ollama modeline iletilir. Görsel analizi JPEG, PNG ve WebP dosyalarını destekler, dosya başına 10 MB sınırı uygular ve görselleri diske yazmaz. Ollama ya da uygun model kurulu değilse arayüz bunu bildirir; sahte yanıt üretmez. Servis varsayılan olarak yalnızca `127.0.0.1:8765` üzerinde dinler. Model ağırlıkları ve kullanıcı dosyaları Git'e eklenmez.
 
+## Mimari
+
+`docs/architecture.md` — katmanlar, uç nokta yüzeyi (v0.10) ve veri akışlarının açıklaması.
+
 ## Geliştirme ortamında çalıştırma
 
 Gereksinimler: Node.js 20+ ve Python 3.10+. Gerçek yerel sohbet için ayrıca Ollama ve Ollama'da yüklü bir model gerekir.
