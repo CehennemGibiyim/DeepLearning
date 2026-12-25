@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTrainingEvidence, evidenceFilename, evidenceNotation } from '../src/lib/evidence.js';
+
+const ENGINE_RESULT = {
+  taskType: 'Sınıflandırma',
+  target: 'gecti',
+  features: ['calisma_saati', 'devamsizlik'],
+  train: 24,
+  test: 6,
+  modelName: 'MLP (4→8→2) · yerel motor',
+  fileName: 'ornek-sinav.csv',
+  knn: { primary: 'Doğruluk %100.0', detail: '6/6 test örneği doğru' },
+  base: { primary: 'Doğruluk %66.7', detail: 'Çoğunluk sınıfı (1) · baz model' },
+  lossHistory: [0.69, 0.32, 0.11],
+  cv: { method: 'kNN (k=5) · 5 katlı çapraz doğrulama', metric: 'doğruluk', mean: 0.9, folds: [0.8, 0.9] },
+  importance: [{ feature: 'calisma_saati', importance: 0.05 }],
+  confusion: { labels: ['0', '1'], matrix: [[3, 0], [0, 3]] },
+  predictions: [{ actual: '0', predicted: '0' }],
+  weights: { w1: [], features: ['calisma_saati', 'devamsizlik'] },
+};
+
+test('buildTrainingEvidence captures a complete record', () => {
+  const e = buildTrainingEvidence(ENGINE_RESULT, { modelName: 'sinav', modelId: 'sinav' });
+  assert.equal(e.version, 1);
+  assert.equal(e.kind, 'training-evidence');
+  assert.equal(e.schema, 'derinlik/evidence/v1');
+  assert.equal(e.source, 'local-engine');
+  assert.equal(e.fileName, 'ornek-sinav.csv');
+  assert.equal(e.target, 'gecti');
+  assert.deepEqual(e.features, ['calisma_saati', 'devamsizlik']);
+  assert.deepEqual(e.split, { train: 24, test: 6 });
+  assert.equal(e.metrics.primary, 'Doğruluk %100.0');
+  assert.equal(e.loss.first, 0.69);
+  assert.equal(e.loss.last, 0.11);
+  assert.equal(e.loss.points, 3);
+  assert.equal(e.crossValidation.metric, 'doğruluk');
+  assert.equal(e.featureImportance[0].feature, 'calisma_saati');
+  assert.equal(e.confusion.labels.length, 2);
+  assert.equal(e.predictions, 1);
+  assert.equal(e.hasWeights, true);
+  assert.equal(e.modelName, 'sinav');
+  assert.equal(e.modelId, 'sinav');
+  assert.ok(Date.parse(e.createdAt));
+});
+
+test('buildTrainingEvidence flags browser kNN runs', () => {
+  const e = buildTrainingEvidence({ ...ENGINE_RESULT, modelName: 'kNN (k=5) · Sınıflandırma' });
+  assert.equal(e.source, 'browser-knn');
+});
+
+test('buildTrainingEvidence requires a result object', () => {
+  assert.throws(() => buildTrainingEvidence(null), /eksik/);
+});
+
+test('evidenceFilename and evidenceNotation are stable', () => {
+  const e = buildTrainingEvidence(ENGINE_RESULT, { modelName: 'sinav', modelId: 'sinav' });
+  assert.equal(evidenceFilename(e), 'derinlik-evidence-sinav.json');
+  assert.match(evidenceNotation(e), /local engine/);
+  assert.match(evidenceNotation(e), /Doğruluk %100\.0/);
+});

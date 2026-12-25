@@ -4,7 +4,14 @@ import { CopyButton, PageHeading } from '../components/ui.jsx';
 import { useLang } from '../i18n.js';
 import { privacyPrefs } from '../lib/results.js';
 
-const LOCAL_KEYS = ['derinlik-results-v1', 'derinlik-chat-v1', 'derinlik-chat-model', 'derinlik-workflow-v1', 'derinlik-plugins-v1', 'derinlik-model-suggestions', 'derinlik-privacy', 'derinlik-appearance'];
+const LOCAL_KEYS = [
+  'derinlik-results-v1', 'derinlik-result-favs', 'derinlik-evidence-v1',
+  'derinlik-chat-v1', 'derinlik-chat-sessions-v1', 'derinlik-chat-model', 'derinlik-chat-active', 'derinlik-custom-tools',
+  'derinlik-workflow-v1', 'derinlik-plugins-v1', 'derinlik-workflow-done', 'derinlik-studio-context',
+  'derinlik-predictions',
+  'derinlik-model-suggestions',
+  'derinlik-privacy', 'derinlik-appearance',
+];
 
 function loadAppearance() {
   try { return { accent: 'purple', reduceMotion: false, compact: false, theme: 'dark', ...JSON.parse(localStorage.getItem('derinlik-appearance') || '{}') }; } catch { return { accent: 'purple', reduceMotion: false, compact: false, theme: 'dark' }; }
@@ -42,7 +49,7 @@ export function SettingsPage({ engine, onToast }) {
         <div className="setting-row"><div><b>{lang === 'en' ? 'Save results' : 'Sonuçları kaydet'}</b><span>{lang === 'en' ? 'When off, chat/vision/training/audio results are not written to the Outputs screen.' : 'Kapalıysa sohbet/görsel/eğitim/ses sonuçları Sonuçlar ekranına yazılmaz.'}</span></div><button type="button" className={`plugin-toggle ${privacy.saveResults ? 'on' : ''}`} role="switch" aria-checked={privacy.saveResults} aria-label={lang === 'en' ? 'Save results' : 'Sonuçları kaydet'} onClick={() => savePrivacy({ ...privacy, saveResults: !privacy.saveResults })}><i /></button></div>
         <div className="setting-row"><div><b>{lang === 'en' ? 'Save chat history' : 'Sohbet geçmişini kaydet'}</b><span>{lang === 'en' ? 'When off, conversations are not kept across page refreshes (existing records are not deleted).' : 'Kapalıysa konuşma sayfa yenilenince saklanmaz (mevcut kayıt silinmez).'}</span></div><button type="button" className={`plugin-toggle ${privacy.saveChat ? 'on' : ''}`} role="switch" aria-checked={privacy.saveChat} aria-label={lang === 'en' ? 'Save chat history' : 'Sohbet geçmişini kaydet'} onClick={() => savePrivacy({ ...privacy, saveChat: !privacy.saveChat })}><i /></button></div>
         <div className="setting-row"><div><b>{lang === 'en' ? 'Items stored in the browser' : 'Tarayıcıda saklanan öğeler'}</b><span>{storedCount} {lang === 'en' ? 'local record keys found. None of them are sent to a server.' : 'yerel kayıt anahtarı bulunuyor. Hiçbiri sunucuya gönderilmez.'}</span></div></div>
-        <div className="button-row settings-actions"><button className="button button-secondary" onClick={() => clearKeys(['derinlik-results-v1'], lang === 'en' ? 'Results history' : 'Sonuç geçmişi')}><Trash2 size={14}/> {lang === 'en' ? 'Clear results' : 'Sonuçları temizle'}</button><button className="button button-secondary" onClick={() => clearKeys(['derinlik-chat-v1', 'derinlik-chat-model'], lang === 'en' ? 'Chat history' : 'Sohbet geçmişi')}><Trash2 size={14}/> {lang === 'en' ? 'Clear chat' : 'Sohbeti temizle'}</button><button className="button button-secondary" onClick={() => clearKeys(LOCAL_KEYS, lang === 'en' ? 'All local data' : 'Tüm yerel veriler')}><Trash2 size={14}/> {lang === 'en' ? 'Clear all local data' : 'Tüm yerel verileri temizle'}</button></div>
+        <div className="button-row settings-actions"><button className="button button-secondary" onClick={() => clearKeys(['derinlik-results-v1', 'derinlik-result-favs', 'derinlik-evidence-v1'], lang === 'en' ? 'Results history' : 'Sonuç geçmişi')}><Trash2 size={14}/> {lang === 'en' ? 'Clear results' : 'Sonuçları temizle'}</button><button className="button button-secondary" onClick={() => clearKeys(['derinlik-chat-v1', 'derinlik-chat-sessions-v1', 'derinlik-chat-model', 'derinlik-chat-active', 'derinlik-custom-tools'], lang === 'en' ? 'Chat history' : 'Sohbet geçmişi')}><Trash2 size={14}/> {lang === 'en' ? 'Clear chat' : 'Sohbeti temizle'}</button><button className="button button-secondary" onClick={() => clearKeys(LOCAL_KEYS, lang === 'en' ? 'All local data' : 'Tüm yerel veriler')}><Trash2 size={14}/> {lang === 'en' ? 'Clear all local data' : 'Tüm yerel verileri temizle'}</button></div>
         {cleared && <p className="result-note">{cleared} {lang === 'en' ? 'cleared. Some screens return to empty on refresh.' : 'temizlendi. Bazı ekranlar yenilenince boş duruma döner.'}</p>}
         <div className="vision-local-note"><ShieldCheck size={14}/><span>{lang === 'en' ? 'The engine listens only on 127.0.0.1 and accepts requests only from allowed local interface origins.' : 'Motor yalnızca 127.0.0.1 üzerinde dinler ve yalnızca izin verilen yerel arayüz kökenlerinden gelen istekleri kabul eder.'}</span></div></section>}
 

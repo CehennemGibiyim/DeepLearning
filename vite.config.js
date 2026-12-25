@@ -6,6 +6,10 @@ const base = process.env.GITHUB_PAGES === 'true' ? '/DeepLearning/' : '/';
 export default defineConfig({
   base,
   plugins: [react()],
+  test: {
+    include: ['test/*.test.jsx'],
+    exclude: ['node_modules', 'dist', 'test/e2e'],
+  },
   server: {
     host: '0.0.0.0',
     allowedHosts: ['.e2b.app'],

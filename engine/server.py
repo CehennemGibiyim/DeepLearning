@@ -545,7 +545,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "JSON isteği bir nesne olmalı."})
                 return
             if self.path == "/api/models/save":
-                result = save_model(payload.get("model_id"), payload.get("weights"))
+                result = save_model(payload.get("model_id"), payload.get("weights"), evidence=payload.get("evidence"))
             elif self.path == "/api/models/remove":
                 result = delete_saved_model(payload.get("model_id"))
             elif self.path == "/api/models/rename":

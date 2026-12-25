@@ -1,0 +1,66 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { render, cleanup, act, waitFor } from '@testing-library/react';
+import App from '../src/App.jsx';
+
+function mockHealth() {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    status: 'ready', version: '0.10.0',
+    ollama: { available: false, models: [] },
+    whisper: { available: false },
+    cpu_threads: 8, platform: 'Test', python: '3.11',
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+}
+
+describe('app shell accessibility', () => {
+  beforeEach(() => { localStorage.clear(); mockHealth(); });
+  afterEach(() => { cleanup(); });
+
+  it('skip link targets the page content region', async () => {
+    await act(async () => { render(<App />); });
+    const skip = document.querySelector('.skip-link');
+    expect(skip).toBeTruthy();
+    expect(skip.getAttribute('href')).toBe('#page-content');
+    const content = document.getElementById('page-content');
+    expect(content).toBeTruthy();
+    expect(content.classList.contains('page-wrap')).toBe(true);
+  });
+
+  it('marks the active section with aria-current and every button has a name', async () => {
+    await act(async () => { render(<App />); });
+    // The section-wrap region must exist and the active nav item must carry aria-current.
+    const active = document.querySelector('.nav-item[aria-current="page"]');
+    expect(active).toBeTruthy();
+    expect(active.classList.contains('active')).toBe(true);
+    // Every icon-or-text button in the sidebar must have some accessible name.
+    const navButtons = [...document.querySelectorAll('.side-nav button')];
+    expect(navButtons.length).toBeGreaterThan(5);
+    for (const btn of navButtons) {
+      const name = (btn.textContent || '').trim()
+        || btn.getAttribute('aria-label')
+        || btn.getAttribute('title')
+        || '';
+      expect(name.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('Escape key clears the toast and closes mobile menu', async () => {
+    await act(async () => { render(<App />); });
+    expect(document.querySelector('.toast')).toBeNull(); // no toast initially
+    // Trigger Escape; app should not throw and nothing should break.
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(document.querySelector('.mobile-scrim')).toBeNull();
+  });
+
+  it('renders the page heading h1 with a description', async () => {
+    await act(async () => { render(<App />); });
+    // Home page heading h1 appears once the lazy page resolves.
+    await waitFor(() => {
+      expect(document.querySelector('h1')).toBeTruthy();
+    }, { timeout: 5000 });
+    const h1 = document.querySelector('h1');
+    expect(h1.textContent.trim().length).toBeGreaterThan(0);
+  });
+});

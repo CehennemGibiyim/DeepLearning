@@ -329,15 +329,32 @@ def _model_path(model_id: str) -> str:
     return os.path.join(base, f"{model_id}.json")
 
 
-def save_model(model_id: str, weights: dict) -> dict:
+MAX_EVIDENCE_BYTES = 64 * 1024
+
+
+def save_model(model_id: str, weights: dict, evidence: dict | None = None) -> dict:
     import os, json as _json
     if not isinstance(weights, dict) or "w1" not in weights or "features" not in weights:
         raise ValueError("Kaydedilecek geçerli model ağırlıkları gerekli.")
+    if "evidence" in weights:
+        raise ValueError("Evidence yalnızca ayrı bir kanıt argümanı olarak gönderilmeli.")
+    if evidence is not None:
+        if not isinstance(evidence, dict):
+            raise ValueError("Kanıt kaydı bir nesne olmalı.")
+        try:
+            encoded = _json.dumps(evidence, ensure_ascii=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Kanıt kaydı JSON ile yazılamaz.") from exc
+        if len(encoded) > MAX_EVIDENCE_BYTES:
+            raise ValueError("Kanıt kaydı 64 KB sınırını aşıyor.")
     path = _model_path(model_id)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    payload = dict(weights)
+    if evidence is not None:
+        payload["evidence"] = evidence
     with open(path, "w", encoding="utf-8") as fh:
-        _json.dump(weights, fh)
-    return {"saved": model_id, "path": path}
+        _json.dump(payload, fh)
+    return {"saved": model_id, "path": path, "evidence": bool(evidence)}
 
 
 def list_saved_models() -> list:
@@ -351,7 +368,7 @@ def list_saved_models() -> list:
                     with open(os.path.join(base, name), encoding="utf-8") as fh:
                         data = _json.load(fh)
                     path = os.path.join(base, name)
-                    out.append({"id": name[:-5], "features": data.get("features", []), "labels": data.get("labels"), "is_regression": bool(data.get("is_regression")), "size_bytes": os.path.getsize(path)})
+                    out.append({"id": name[:-5], "features": data.get("features", []), "labels": data.get("labels"), "is_regression": bool(data.get("is_regression")), "size_bytes": os.path.getsize(path), "has_evidence": bool(data.get("evidence"))})
                 except (OSError, ValueError):
                     continue
     return out
