@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 test('training: sample dataset trains to completion with the local engine', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.nav-item').first()).toBeVisible({ timeout: 15000 });
 
   await page.getByRole('button', { name: /eğitimler|training/i }).first().click();
   await expect(page.getByRole('heading', { name: /eğitim alanı|training area/i })).toBeVisible();
