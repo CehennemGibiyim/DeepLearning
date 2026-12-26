@@ -91,8 +91,8 @@ export function latestEvidence(modelId) {
   return loadEvidence(modelId)[0] ?? null;
 }
 
-function triggerDownload(filename, text) {
-  const blob = new Blob([text], { type: 'application/json' });
+function triggerDownload(filename, text, mime = 'application/json') {
+  const blob = new Blob([text], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -105,6 +105,68 @@ export function downloadEvidence(record, filename) {
   if (typeof document === 'undefined') return false;
   const name = filename ?? `derinlik-evidence-${record?.modelId ?? 'modelim'}-${Date.now()}.json`;
   triggerDownload(name, JSON.stringify(record, null, 2));
+  return true;
+}
+
+export function evidenceToMarkdown(record) {
+  if (!record) return '';
+  const created = record.createdAt ? new Date(record.createdAt).toLocaleString() : '—';
+  const model = record.modelId ?? record.modelName ?? '—';
+  const lines = [
+    '# Derinlik evidence record',
+    '',
+    `- **kind**: ${record.kind ?? '—'}`,
+    `- **created**: ${created}`,
+    `- **model**: ${model}`,
+    '',
+  ];
+  if (record.kind === 'prediction-evidence') {
+    if (record.batchCount != null) {
+      lines.push(`- **batch**: ${record.batchCount} rows`);
+    } else {
+      lines.push(`- **prediction**: ${record.prediction ?? '—'}`);
+    }
+    lines.push('', '_Prediction evidence is stored in this browser only; the model result lives in the local engine._');
+    return lines.join('\n');
+  }
+  lines.push(
+    `- **source**: ${record.source === 'local-engine' ? 'local engine' : 'browser kNN'}`,
+    `- **file**: ${record.fileName ?? '—'}`,
+    `- **task**: ${record.taskType ?? '—'}`,
+    `- **target**: ${record.target ?? '—'}`,
+    `- **split**: ${record.split?.train ?? '—'} train / ${record.split?.test ?? '—'} test`,
+    `- **model**: ${record.label ?? model}`,
+  );
+  if (record.features?.length) lines.push(`- **features**: ${record.features.join(', ')}`);
+  lines.push('', '## Metrics', '');
+  lines.push(`| primary | detail |`, `| --- | --- |`, `| ${record.metrics?.primary ?? '—'} | ${record.metrics?.detail ?? '—'} |`);
+  if (record.baseline?.primary) {
+    lines.push('', '## Baseline', '', `| ${record.baseline.primary} | ${record.baseline.detail ?? '—'} |`);
+  }
+  if (record.loss?.last != null) lines.push('', '## Loss', '', `- first: ${record.loss.first}`, `- last: ${record.loss.last}`, `- points: ${record.loss.points}`);
+  if (record.crossValidation?.folds) lines.push('', '## Cross-validation', '', `- method: ${record.crossValidation.method ?? '—'}`, `- metric: ${record.crossValidation.metric ?? '—'} (mean ${record.crossValidation.mean ?? '—'})`, `- folds: [${record.crossValidation.folds.join(', ')}]`);
+  if (record.featureImportance?.length) {
+    lines.push('', '## Feature importance (permutation)', '', '| feature | importance |', '| --- | --- |', ...record.featureImportance.map((x) => `| ${x.feature} | ${x.importance} |`));
+  }
+  if (record.confusion?.matrix?.length) {
+    lines.push('', '## Confusion matrix', '');
+    lines.push(`| actual \\ predicted | ${record.confusion.labels.map((l) => `${l}`).join(' | ')} |`, `| --- | ${record.confusion.labels.map(() => '---').join(' | ')} |`);
+    record.confusion.matrix.forEach((row, i) => lines.push(`| ${record.confusion.labels[i]} | ${row.join(' | ')} |`));
+  }
+  lines.push('');
+  if (record.predictions != null) lines.push(`- **test predictions**: ${record.predictions}`);
+  if (record.hasWeights) lines.push('- **weights**: stored with the model');
+  lines.push('', '_Evidence is stored in this browser only; the model result lives in the local engine._');
+  return lines.join('\n');
+}
+
+export function evidenceMarkdownFilename(record) {
+  return `derinlik-evidence-${record?.modelId ?? 'record'}.md`;
+}
+
+export function downloadEvidenceMarkdown(record) {
+  if (typeof document === 'undefined') return false;
+  triggerDownload(evidenceMarkdownFilename(record), evidenceToMarkdown(record), 'text/markdown');
   return true;
 }
 

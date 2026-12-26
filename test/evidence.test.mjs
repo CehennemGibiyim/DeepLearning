@@ -96,3 +96,44 @@ test('recordEvidence stores a record with an id and dedupes by model', async () 
   assert.equal(deleteEvidence(pred.id), true);
   assert.equal(loadEvidence('sinav').length, 1, 'prediction evidence removed');
 });
+
+test('evidenceToMarkdown renders training and prediction evidence records', async () => {
+  const { evidenceToMarkdown } = await import('../src/lib/evidence.js');
+
+  // Training evidence renders the machine-readable sections.
+  const md = evidenceToMarkdown({
+    kind: 'training-evidence',
+    createdAt: '2026-11-30T12:00:00.000Z',
+    source: 'local-engine',
+    fileName: 'sample.csv',
+    target: 'gecti',
+    taskType: 'Sınıflandırma',
+    features: ['a', 'b'],
+    split: { train: 24, test: 6 },
+    label: 'yerel motor',
+    metrics: { primary: 'Doğruluk %95.0', detail: '5/6' },
+    baseline: { primary: 'Doğruluk %66.7', detail: '4/6' },
+    loss: { first: 0.9, last: 0.2, points: 3 },
+    crossValidation: { method: 'K-fold (5)', metric: 'accuracy', mean: 0.92, folds: [0.9, 0.95, 0.88, 0.93, 0.97] },
+    featureImportance: [{ feature: 'a', importance: 0.12 }],
+    confusion: { labels: ['no', 'yes'], matrix: [[5, 1], [0, 6]] },
+    predictions: 6,
+    hasWeights: true,
+    modelId: 'sinav',
+  });
+  assert.ok(md.includes('# Derinlik evidence record'), 'has title');
+  assert.ok(md.includes('**kind**: training-evidence'));
+  assert.ok(md.includes('**split**: 24 train / 6 test'));
+  assert.ok(md.includes('`a`') === false && md.includes('| a | 0.12 |'), 'feature importance table row');
+  assert.ok(md.includes('| actual \\ predicted | no | yes |'));
+  assert.ok(md.includes('weights'));
+
+  // Prediction evidence renders a minimal record.
+  const predMd = evidenceToMarkdown({ kind: 'prediction-evidence', createdAt: '2026-11-30T12:00:00.000Z', modelId: 'sinav', prediction: 'evet' });
+  assert.ok(predMd.includes('**kind**: prediction-evidence'));
+  assert.ok(predMd.includes('**prediction**: evet'));
+  assert.ok(!predMd.includes('Cross-validation'));
+
+  const batchMd = evidenceToMarkdown({ kind: 'prediction-evidence', createdAt: '2026-11-30T12:00:00.000Z', modelId: 'sinav', batchCount: 10 });
+  assert.ok(batchMd.includes('**batch**: 10 rows'));
+});

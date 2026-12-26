@@ -14,7 +14,7 @@ Arayüzde Genel Bakış, Model Kütüphanesi, Hızlı İşlem sihirbazı, AI St�
 - **Ses İşleme:** Whisper CLI kuruluysa dosya/mikrofon kaydından yerel deşifre (`/api/transcribe`); kurulu değilse motor kapasiteyi sağlık yanıtında açıkça bildirir, sahte metin üretmez.
 - **Eğitimler:** CSV içe aktarma, istatistikler, kNN ve yerel MLP deneyi (kayıp eğrisi, epoch/gizli birim/öğrenme oranı ayarları, 5 katlı çapraz doğrulama, permütasyon özellik önemi, test tahminleri CSV/JSON dışa aktarma), karmaşıklık matrisi; ayrıca k-means kümeleme, z-skoru anomali tespiti ve zaman serisi tahmini (trend + hareketli ortalama). Akışlı (NDJSON) eğitim ilerleme çubuğu ve iptal desteği.
 - **Sonuçlar:** Sohbet, görsel ve eğitim sonuçları tarayıcıda saklanır; filtreleme, kopyalama, silme ve JSON dışa aktarma.
-- **Kanıt kayıtları:** Eğitim sonuçları (ve ardından kayıtlı model tahminleri) `derinlik/evidence/v1` şemasıyla NDJSON benzeri bir kanıt kayıt dosyalarına dönüştürülür; saklanır (tarayıcı) ve indirilebilir. Kayıt vermediğinde gösterilen boş durumda işaretlenir.
+- **Kanıt kayıtları:** Eğitim sonuçları (ve ardından kayıtlı model tahminleri) `derinlik/evidence/v1` şemasıyla bir kanıt kayıt dosyasına dönüştürülür; tarayıcıda saklanır ve hem JSON hem Markdown olarak indirilebilir. Sonuçlar ekranında listelenir; ayıklama/boş durumlarda görünen kanıtlar silinebilir/indirilebilir.
 - **Kayıtlı modeller:** Son eğitimi `~/.derinlik/models` altında saklama, tek tahmin (olasılık/güven uyarısı dahil), CSV toplu tahminler, yeniden adlandırma/silme ve zaman serisi tahmin geçmişi (nokta grafiği + etiket dağılımı).
 - **Kısayollar:** ⌘K/Ctrl+K arama, Esc kapatma; CI her push/PR'da motor testleri ve web derlemesini çalıştırır.
 
