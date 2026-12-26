@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, act, waitFor } from '@testing-library/react';
+import { render, cleanup, act, waitFor, fireEvent } from '@testing-library/react';
 import App from '../src/App.jsx';
 
 function mockHealth() {
@@ -81,5 +81,39 @@ describe('OutputsPage evidence records', () => {
     expect(section.textContent).toContain('sinav');
     const deleteButtons = [...section.querySelectorAll('button')];
     expect(deleteButtons.length).toBeGreaterThan(0);
+  });
+});
+
+describe('evidence report modal', () => {
+  beforeEach(() => { localStorage.clear(); mockHealth(); });
+  afterEach(() => { cleanup(); });
+
+  it('opens on Report press and closes with Escape', async () => {
+    const { recordPredictionEvidence } = await import('../src/lib/evidence.js');
+    recordPredictionEvidence({ modelId: 'sinav', prediction: 'evet' });
+    const { OutputsPage } = await import('../src/pages/OutputsPage.jsx');
+    await act(async () => { render(<OutputsPage onNavigate={() => {}} />); });
+    const reportButtons = [...document.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === 'Rapor' || (b.textContent || '').trim() === 'Report');
+    expect(reportButtons).toBeTruthy();
+    await act(async () => { fireEvent.click(reportButtons); });
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    expect(document.querySelector('[role="dialog"]').textContent).toContain('evet');
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe('HomePage latest-evidence strip', () => {
+  beforeEach(() => { localStorage.clear(); mockHealth(); });
+  afterEach(() => { cleanup(); });
+
+  it('shows the latest evidence line pointing at Outputs', async () => {
+    const { recordPredictionEvidence } = await import('../src/lib/evidence.js');
+    recordPredictionEvidence({ modelId: 'sinav', prediction: 'evet' });
+    const { HomePage } = await import('../src/pages/HomePage.jsx');
+    await act(async () => { render(<HomePage engine={null} onNavigate={() => {}} onQuick={() => {}} onToast={() => {}} lang="tr" />); });
+    const line = document.querySelector('.home-evidence-line');
+    expect(line).toBeTruthy();
+    expect(line.textContent).toContain('evet');
   });
 });
