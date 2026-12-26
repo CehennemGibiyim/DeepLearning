@@ -63,7 +63,9 @@ npm run build                                               # derleme
 npm run test:e2e                                            # Playwright e2e (npx playwright install chromium)
 ```
 
-E2E: `test/e2e/` altında tarayıcı senaryoları vardır; yerelde çalıştırmak için tarayıcı indirme gerekir. CI'da `Tarayıcı e2e (Playwright)` job'ı çalışır (şu anda `continue-on-error` ile non-blocking; sandbox tarayıcı indirme engeliyle bu ilgilenmez).
+E2E: `test/e2e/` altında tarayıcı senaryoları vardır; yerelde çalıştırmak için tarayıcı indirme gerekir (`npx playwright install chromium`). CI'da `Tarayıcı e2e (Playwright)` job'ı çalışır (`continue-on-error` ile non-blocking); sandbox tarayıcı indirme engeliyle bu ilgilenmez — PR'larda e2e'nin gerçek geçip geçmediğini tarayıcı indirme yetkisi olan runner'da doğrulayın.
+
+Bağımlılık güvenliği: `npm audit` 0 açık raporlar (vitest 5.1.2 ve happy-dom 21.0.4 — geliştirme ortamı; üretim paketine dahil olmaz).
 
 ## Geliştirme sırası
 

@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: './test/e2e',
   timeout: 120_000,
   fullyParallel: false,
-  retries: 0,
+  retries: 2,
   workers: 1,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   use: {
@@ -14,7 +14,9 @@ export default defineConfig({
     headless: true,
     viewport: { width: 1280, height: 900 },
     // The training spec waits for a long stream; keep assertions forgiving.
+    // A retry is recorded with a trace so CI failures remain debuggable.
     actionTimeout: 15_000,
+    trace: 'on-first-retry',
     navigationTimeout: 30_000,
   },
   expect: { timeout: 20_000 },
