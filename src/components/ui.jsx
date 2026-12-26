@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, Power, Globe } from 'lucide-react';
 import { useLang } from '../i18n.js';
 
-export function CopyButton({ text, label = 'Kopyala' }) {
+export function CopyButton({ text, label = null }) {
+  const lang = useLang();
+  label = label ?? (lang === 'en' ? 'Copy' : 'Kopyala');
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -18,7 +20,7 @@ export function CopyButton({ text, label = 'Kopyala' }) {
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   };
-  return <button type="button" className="copy-button" onClick={copy} aria-live="polite" title={label}>{copied ? <Check size={13} /> : <Copy size={13} />}{copied ? 'Kopyalandı' : label}</button>;
+  return <button type="button" className="copy-button" onClick={copy} aria-live="polite" title={label}>{copied ? <Check size={13} /> : <Copy size={13} />}{copied ? (lang === 'en' ? 'Copied' : 'Kopyalandı') : label}</button>;
 }
 
 export function PageHeading({ eyebrow, title, description, action }) {

@@ -127,7 +127,7 @@ html[data-theme="light"] .canvas,html[data-theme="light"] .chat-messages,html[da
 html[data-theme="light"] .flow-node,html[data-theme="light"] .flow-block,html[data-theme="light"] .chat-message,html[data-theme="light"] .compare-card,html[data-theme="light"] .metric-grid>div,html[data-theme="light"] .col-stat,html[data-theme="light"] .batch-item{background:#ffffff!important;border-color:#dfe4ef!important}
 html[data-theme="light"] .md-pre{background:#171e2e!important} html[data-theme="light"] .md-pre code{color:#e8eaf0}
 html[data-theme="light"] .toast{background:#ffffff;color:#1d2434;border:1px solid #dfe4ef}
-.skip-link{position:absolute;left:-9999px;top:8px;z-index:50;background:#8667f3;color:#fff;padding:8px 12px;border-radius:7px;font-size:10px}
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:50;background:#7254e8;color:#fff;padding:8px 12px;border-radius:7px;font-size:10px}
 .skip-link:focus{left:8px}
 .train-progress{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:9px;color:#aeb6c4;flex-wrap:wrap}
 .train-progress .pull-bar{flex:1;min-width:140px}
@@ -153,3 +153,15 @@ html[data-theme="light"] .offline-banner b{color:#7a4a08}
 html[data-theme="light"] .offline-banner svg{color:#c17f13}
 .models-total{display:block;margin-top:2px;font-size:8px;color:#7d8699;letter-spacing:.06em;text-transform:uppercase}
 html[data-theme="light"] .models-total{color:#5f6b85}
+
+.evidence-section{margin:0 0 14px;border:1px solid #2d3a2c;background:#121a14;border-radius:9px;padding:14px}
+html[data-theme="light"] .evidence-section{background:#f6fbf7;border-color:#cfe4d3}
+.evidence-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:9px}
+.evidence-section-head b{font-size:11px}
+.evidence-section-head small{font-size:9px;color:#8a93a5}
+html[data-theme="light"] .evidence-section-head small{color:#5c6779}
+.evidence-list{display:flex;flex-direction:column;gap:7px}
+.evidence-card{border:1px solid #263126;background:#171d18;border-radius:8px;padding:10px 12px}
+html[data-theme="light"] .evidence-card{background:#ffffff;border-color:#dfe4ef}
+.evidence-card .result-card-title small{font-size:9px}
+html[data-theme="light"] .evidence-card .result-card-title small{color:#5c6779}

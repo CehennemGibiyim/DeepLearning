@@ -35,6 +35,36 @@ export function buildTrainingEvidence(result, { modelName = '', modelId = null }
   };
 }
 
+function newId() {
+  try { return crypto.randomUUID(); } catch { return `e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; }
+}
+
+export function recordPredictionEvidence({ modelId, prediction, batchCount = null } = {}) {
+  const record = {
+    version: 1,
+    kind: 'prediction-evidence',
+    id: newId(),
+    createdAt: new Date().toISOString(),
+    modelId: modelId ?? null,
+    prediction: prediction ?? null,
+    batchCount: batchCount ?? null,
+  };
+  try {
+    const items = loadEvidence();
+    const next = [record, ...items].slice(0, MAX_EVIDENCE);
+    localStorage.setItem(EVIDENCE_KEY, JSON.stringify(next));
+  } catch { /* depolama dolu/kapali olabilir */ }
+  return record;
+}
+
+export function deleteEvidence(id) {
+  try {
+    const items = loadEvidence().filter((item) => item.id !== id);
+    localStorage.setItem(EVIDENCE_KEY, JSON.stringify(items));
+    return true;
+  } catch { return false; }
+}
+
 export function loadEvidence(modelId) {
   try {
     const raw = JSON.parse(localStorage.getItem(EVIDENCE_KEY) || '[]');
@@ -46,13 +76,14 @@ export function loadEvidence(modelId) {
 }
 
 export function recordEvidence(record) {
+  const withId = { ...record, id: record.id ?? newId() };
   try {
     const items = loadEvidence();
-    const next = [record, ...items.filter((item) => !(item.modelId && record.modelId && item.modelId === record.modelId))].slice(0, MAX_EVIDENCE);
+    const next = [withId, ...items.filter((item) => !(item.modelId && withId.modelId && item.modelId === withId.modelId && item.kind === withId.kind))].slice(0, MAX_EVIDENCE);
     localStorage.setItem(EVIDENCE_KEY, JSON.stringify(next));
-    return record;
+    return withId;
   } catch {
-    return record; // storage full/blocked — evidence still exists in the record object
+    return withId; // storage full/blocked — evidence still exists in the record object
   }
 }
 
@@ -83,6 +114,9 @@ export function evidenceFilename(record) {
 
 export function evidenceNotation(record) {
   if (!record) return '';
+  if (record.kind === 'prediction-evidence') {
+    return record.batchCount != null ? `batch: ${record.batchCount} rows` : `prediction: ${record.prediction ?? '—'}`;
+  }
   const parts = [];
   parts.push(record.source === 'local-engine' ? 'local engine' : 'browser kNN');
   if (record.fileName) parts.push(record.fileName);

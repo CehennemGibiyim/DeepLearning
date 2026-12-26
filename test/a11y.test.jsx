@@ -24,6 +24,7 @@ describe('app shell accessibility', () => {
     const content = document.getElementById('page-content');
     expect(content).toBeTruthy();
     expect(content.classList.contains('page-wrap')).toBe(true);
+    expect(content.tabIndex).toBe(-1);
   });
 
   it('marks the active section with aria-current and every button has a name', async () => {
@@ -62,5 +63,23 @@ describe('app shell accessibility', () => {
     }, { timeout: 5000 });
     const h1 = document.querySelector('h1');
     expect(h1.textContent.trim().length).toBeGreaterThan(0);
+  });
+});
+
+describe('OutputsPage evidence records', () => {
+  beforeEach(() => { localStorage.clear(); mockHealth(); });
+  afterEach(() => { cleanup(); });
+
+  it('renders prediction evidence from LocalStorage', async () => {
+    // Seed a prediction evidence record directly via the evidence library.
+    const { recordEvidence, recordPredictionEvidence } = await import('../src/lib/evidence.js');
+    recordPredictionEvidence({ modelId: 'sinav', prediction: 'evet' });
+    const { OutputsPage } = await import('../src/pages/OutputsPage.jsx');
+    await act(async () => { render(<OutputsPage onNavigate={() => {}} />); });
+    const section = document.querySelector('[class*="evidence-section"]');
+    expect(section).toBeTruthy();
+    expect(section.textContent).toContain('sinav');
+    const deleteButtons = [...section.querySelectorAll('button')];
+    expect(deleteButtons.length).toBeGreaterThan(0);
   });
 });

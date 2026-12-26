@@ -59,3 +59,40 @@ test('evidenceFilename and evidenceNotation are stable', () => {
   assert.match(evidenceNotation(e), /local engine/);
   assert.match(evidenceNotation(e), /Doğruluk %100\.0/);
 });
+
+
+test('recordEvidence stores a record with an id and dedupes by model', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  };
+  // recordEvidence expects crypto.randomUUID in the import scope; provide it
+  if (!globalThis.crypto?.randomUUID) {
+    globalThis.crypto = { randomUUID: () => `test-${Math.random().toString(36).slice(2, 10)}` };
+  }
+  const { recordEvidence, loadEvidence, buildTrainingEvidence, recordPredictionEvidence, deleteEvidence } = await import('../src/lib/evidence.js');
+  const learned = buildTrainingEvidence({
+    taskType: 'Sınıflandırma', target: 'sinif', features: ['x'], train: 10, test: 5,
+    modelName: 'MLP · yerel motor', knn: { primary: 'Doğruluk %100.0', detail: '5/5' },
+    base: { primary: 'Doğruluk %50.0', detail: 'baz' }, predictions: [1, 2],
+  }, { modelName: 'sinav', modelId: 'sinav' });
+  const first = recordEvidence(learned);
+  assert.ok(first.id, 'first record has an id');
+  assert.equal(first.kind, 'training-evidence');
+  const second = recordEvidence({ ...learned, id: undefined });
+  assert.ok(second.id, 'second record gets an id');
+  // Both were recorded: latest wins, but the same-model training evidence dedupes.
+  assert.equal(loadEvidence('sinav').length, 1, 'same-model training evidence is deduplicated');
+
+  // Prediction evidence keeps timestamped prediction records.
+  const pred = recordPredictionEvidence({ modelId: 'sinav', prediction: 'evet' });
+  assert.ok(pred.id);
+  assert.equal(pred.kind, 'prediction-evidence');
+  const all = loadEvidence('sinav');
+  assert.equal(all.length, 2, 'training + prediction records kept');
+
+  assert.equal(deleteEvidence(pred.id), true);
+  assert.equal(loadEvidence('sinav').length, 1, 'prediction evidence removed');
+});

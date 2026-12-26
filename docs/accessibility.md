@@ -28,7 +28,7 @@ Denetim `scripts/contrast.mjs` ile yapılmıştır (CI'ye bağlı değil; manuel
 `html.reduce-motion` sınıfı ve `prefers-reduced-motion: reduce` media query ile animasyonlar kapatılır (`/styles.css` — `.reduce-motion *` / `body *` iptali uygulanmış).
 
 ### Odak ve klavye
-- Skip link: `<a href="#page-content">` ana içeriği atlar; odak `#page-content` div'ine taşınır.
+- Skip link: `<a href="#page-content">` ana içeriği atlar; hedef `#page-content` tabIndex={-1} ile odaklanabilir (iframeless skip-link deseni).
 - `button:focus-visible` / `input:focus-visible` — `outline: 2px solid #9d83ff; outline-offset: 2px`.
 - `aria-current="page"` aktif gezinme öğesi (App sidebar).
 - Escape butonu: mobile menüyü kapatır, toast'ı temizler (App keydown).

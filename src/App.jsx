@@ -92,7 +92,7 @@ function App() {
           <div className="workspace-copy"><b>{tr('personal', lang)}</b><span>{tr('localProfile', lang)}</span></div>
           <ChevronDown size={15} />
         </div>
-        <nav className="side-nav" aria-label="Ana menü">
+        <nav className="side-nav" aria-label={lang === 'en' ? 'Main menu' : 'Ana menü'}>
           {sections.map((item) => {
             const Icon = item.icon;
             return <Fragment key={item.id}>
@@ -128,7 +128,7 @@ function App() {
 
         <OfflineBanner lang={lang} engine={engine} />
         <a className="skip-link" href="#page-content">{lang === 'en' ? 'Skip to content' : 'İçeriğe atla'}</a>
-        <div className="page-wrap" id="page-content">
+        <div className="page-wrap" id="page-content" tabIndex={-1}>
           <Suspense fallback={<div className="empty-state-card" role="status">{lang === 'en' ? 'Loading…' : 'Yükleniyor…'}</div>}>{page === 'home' && <HomePage engine={engine} onNavigate={setPage} onQuick={openQuick} onToast={toast} lang={lang} />}
           {page === 'library' && <LibraryPage query={query} setQuery={setQuery} category={category} setCategory={setCategory} models={filteredModels} installedModels={engine?.ollama?.models ?? []} onNavigate={setPage} onToast={toast} />}
           {page === 'quick' && <QuickPage task={quickTask} setTask={setQuickTask} step={quickStep} setStep={setQuickStep} onToast={toast} engine={engine} onNavigate={setPage} />}

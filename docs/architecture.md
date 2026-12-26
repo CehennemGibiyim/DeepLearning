@@ -104,4 +104,8 @@ Tüm istemci tarafındaki veriler **bu tarayıcıda** saklanır (localStorage); 
 
 **Sunucu tarafı dosyaları:** motor `~/.derinlik/models/*.json` altında model ağırlıklarını ve (varsa) `evidence` anahtarını yazar. `DERINLIK_MODELS_DIR` ile yol kökü değişir. `/api/saved-models` yanıtı `total_bytes` ve model başına `size_bytes` + `has_evidence` döndürür. Servis yalnızca `127.0.0.1`'de dinler; yabancı Origin'ler (`/api/*` POST) 403 ile reddedilir.
 
-**Kanıt kayıtları (kanıt kaydı):** `training.py`'nin `/api/models/save` uç noktası, `evidence` nesnesi verilirse model JSON'una `evidence` anahtarı olarak ekler. `docs/architecture.md` → Uç nokta detayları → `/api/models/save`.
+**Kanıt kayıtları (evidence):** `training.py`'nin `/api/models/save` uç noktası `evidence` nesnesi verilirse model JSON'una `evidence` anahtarı olarak ekler. Tarayıcı tarafında `src/lib/evidence.js` iki kanıt türü üretir:
+- `training-evidence` — model kaydedilirken (`derinlik/evidence/v1` şeması: kaynak, split, metrikler, baseline, loss, çapraz doğrulama, özellik önemi, karışıklık matrisi)
+- `prediction-evidence` — tek/toplu model tahmininde
+
+Kayıtlar `derinlik-evidence-v1` localStorage anahtarına saklanır (maks 50, model bazında tekilleştirme); Sonuçlar ekranında görünür ve silinebilir.

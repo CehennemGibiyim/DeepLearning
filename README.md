@@ -14,6 +14,7 @@ Arayüzde Genel Bakış, Model Kütüphanesi, Hızlı İşlem sihirbazı, AI St�
 - **Ses İşleme:** Whisper CLI kuruluysa dosya/mikrofon kaydından yerel deşifre (`/api/transcribe`); kurulu değilse motor kapasiteyi sağlık yanıtında açıkça bildirir, sahte metin üretmez.
 - **Eğitimler:** CSV içe aktarma, istatistikler, kNN ve yerel MLP deneyi (kayıp eğrisi, epoch/gizli birim/öğrenme oranı ayarları, 5 katlı çapraz doğrulama, permütasyon özellik önemi, test tahminleri CSV/JSON dışa aktarma), karmaşıklık matrisi; ayrıca k-means kümeleme, z-skoru anomali tespiti ve zaman serisi tahmini (trend + hareketli ortalama). Akışlı (NDJSON) eğitim ilerleme çubuğu ve iptal desteği.
 - **Sonuçlar:** Sohbet, görsel ve eğitim sonuçları tarayıcıda saklanır; filtreleme, kopyalama, silme ve JSON dışa aktarma.
+- **Kanıt kayıtları:** Eğitim sonuçları (ve ardından kayıtlı model tahminleri) `derinlik/evidence/v1` şemasıyla NDJSON benzeri bir kanıt kayıt dosyalarına dönüştürülür; saklanır (tarayıcı) ve indirilebilir. Kayıt vermediğinde gösterilen boş durumda işaretlenir.
 - **Kayıtlı modeller:** Son eğitimi `~/.derinlik/models` altında saklama, tek tahmin (olasılık/güven uyarısı dahil), CSV toplu tahminler, yeniden adlandırma/silme ve zaman serisi tahmin geçmişi (nokta grafiği + etiket dağılımı).
 - **Kısayollar:** ⌘K/Ctrl+K arama, Esc kapatma; CI her push/PR'da motor testleri ve web derlemesini çalıştırır.
 
@@ -55,9 +56,14 @@ Sonra **Yerel Sohbet** veya **Görüntü Analizi** bölümünü açıp indirilen
 Kontroller:
 
 ```bash
-python -m unittest discover -s engine -p 'test_*.py' -v
-npm run build
+python -m unittest discover -s engine -p 'test_*.py' -v   # Python motor testleri
+npm test                                                   # Node + bileşen (vitest) testleri
+node scripts/contrast.mjs                                   # WCAG AA kontrast denetimi (fail-on-error)
+npm run build                                               # derleme
+npm run test:e2e                                            # Playwright e2e (npx playwright install chromium)
 ```
+
+E2E: `test/e2e/` altında tarayıcı senaryoları vardır; yerelde çalıştırmak için tarayıcı indirme gerekir. CI'da `Tarayıcı e2e (Playwright)` job'ı çalışır (şu anda `continue-on-error` ile non-blocking; sandbox tarayıcı indirme engeliyle bu ilgilenmez).
 
 ## Geliştirme sırası
 
@@ -75,9 +81,13 @@ engine/          Python yerel motoru (yalnızca standart kütüphane; server.py 
 src/App.jsx      Uygulama kabuğu: gezinme, motor durumu, kısayollar
 src/pages/       Ekranlar (Home, Library, Quick, Chat, Vision, Studio, Live, Training, Outputs, Settings)
 src/components/  Paylaşılan bileşenler (kopyala butonu, sayfa başlığı)
-src/lib/         Sonuç geçmişi gibi tarayıcı deposu yardımcıları
+src/lib/         Sonuç geçmişi ve kanıt kayıtları yardımcıları (results.js, evidence.js)
 src/data.jsx     Model kataloğu (kayıt defteri bilgileriyle) ve gezinme verisi
-.github/workflows/  CI (test + build) ve GitHub Pages dağıtımı
+.github/workflows/  CI (test + kontrast + build; e2e non-blocking) ve GitHub Pages dağıtımı
+test/e2e/         Playwright e2e senaryoları (tarayıcı yüklü ortamda)
+scripts/          Manuel WCAG kontrast denetleyicisi (contrast.mjs)
+docs/architecture.md  Katmanlar, uç nokta yüzeyi, veri akışı ve veri yönetimi (localStorage anahtarları)
+docs/accessibility.md  Erişilebilirlik denetimi (kontrast, focus, kilitsiz aramalar)
 ```
 
 ## Tasarım ilkeleri
